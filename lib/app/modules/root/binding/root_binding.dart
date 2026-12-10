@@ -1,0 +1,24 @@
+import 'package:get/get.dart';
+
+import '../../admin_panel/app_version_admin/binding/app_version_admin_binding.dart';
+import '../../admin_panel/home_admin/binding/home_admin_binding.dart';
+import '../../admin_panel/lead_admin/binding/lead_admin_binding.dart';
+import '../../admin_panel/dropshipper_admin/binding/dropshipper_admin_binding.dart';
+import '../../admin_panel/order_admin/binding/order_admin_binding.dart';
+import '../../admin_panel/profile_admin/binding/profile_admin_binding.dart';
+import '../../admin_panel/support_ticket_admin/binding/support_ticket_admin_binding.dart';
+import '../controller/root_controller.dart';
+
+class RootBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.lazyPut<RootController>(() => RootController());
+    HomeAdminBinding().dependencies();
+    DropshipperAdminBinding().dependencies();
+    OrderAdminBinding().dependencies();
+    ProfileAdminBinding().dependencies();
+    AppVersionAdminBinding().dependencies();
+    LeadAdminBinding().dependencies();
+    SupportTicketAdminBinding().dependencies();
+  }
+}

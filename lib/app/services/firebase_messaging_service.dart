@@ -1,0 +1,123 @@
+import 'package:dropship_flutter_app/app/modules/login/controller/login_controller.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:get/get.dart';
+
+class FireBaseMessagingService extends GetxService {
+  late List<String?> numbers;
+  Future<FireBaseMessagingService> init() async {
+    firebaseCloudMessagingListeners();
+    // await flutterLocalNotificationsPlugin
+    //     .resolvePlatformSpecificImplementation<
+    //         AndroidFlutterLocalNotificationsPlugin>()
+    //     ?.createNotificationChannel(channel);
+
+    var initializationSettingsAndroid =
+        const AndroidInitializationSettings('@drawable/notification_icon');
+    var initialzationSettings =
+        InitializationSettings(android: initializationSettingsAndroid);
+
+    flutterLocalNotificationsPlugin.initialize(initialzationSettings,
+      onDidReceiveNotificationResponse: (NotificationResponse response) async {
+        // Handle the notification tap here
+        print('Notification tapped: ${response.payload}');
+      },);
+
+    return this;
+  }
+
+  AndroidNotificationChannel channel = const AndroidNotificationChannel(
+      'high_importance_channel', // id
+      'High Importance Notifications', // title
+      // 'This channel is used for important notifications.', // description
+      importance: Importance.high,
+      playSound: true);
+
+  final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
+      FlutterLocalNotificationsPlugin();
+
+  void firebaseCloudMessagingListeners() {
+    ///gives you the message on which user taps
+    ///and it opened the app from terminated state
+    FirebaseMessaging.instance.getInitialMessage().then((message) async {
+
+
+    });
+
+    FirebaseMessaging.instance
+        .requestPermission(sound: true, badge: true, alert: true);
+
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
+      RemoteNotification notification = message.notification!;
+      print(notification.title!);
+      print("I am here");
+      print('I am in on message function:${message.data['notification_type']}');
+      //new added
+      // NotificationLocal.showBigTextNotification(title: notification.title!, body: "hlw",
+      //     fln: flutterLocalNotificationsPlugin, payload:"3" );
+      // new end
+
+      // snackbar
+
+      flutterLocalNotificationsPlugin.show(
+        message.data.hashCode,
+        notification.title!,
+        notification.body!,
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            channel.id,
+            channel.name,
+            // channel.description,
+            // TODO add a proper drawable resource to android, for now using
+            //      one that already exists in example app.
+            // icon: message.notification!.android!.smallIcon,
+          ),
+        ),
+        payload: notification.title!.contains("Robi Recharge")
+            ? notification.body!
+            : notification.title!.contains("Airtel Recharge")
+                ? notification.body!
+                : notification.title!.contains("Teletalk Recharge")
+                    ? notification.body!
+                    : message.data['notification_type'].toString(),
+      );
+
+    });
+    print("starting on message opened app function ++++++++++++++++++++++ ");
+    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) async {
+      print("i am in on message opened app function ");
+
+      final notification = message.notification;
+      String? payloadOfOpenedApp =
+          message.data['notification_type']?.toString() ?? '';
+
+      // Get.showSnackbar(Ui.notificationSnackBar(
+      //   title: notification.title!,
+      //   message: notification.body!,
+      // ));
+      print(
+          'on message opened app $payloadOfOpenedApp : ${notification?.title}');
+      print("on message opened app 7777777 ");
+
+
+
+    });
+  }
+
+  Future<void> setDeviceToken() async {
+    Get.find<LoginController>().deviceToken.value =
+        (await FirebaseMessaging.instance.getToken())!;
+  }
+
+  Future<bool> extractNumbersFromString(String input) async {
+    RegExp regExp = RegExp(r'\d+');
+    numbers = regExp.allMatches(input).map((match) => match.group(0)).toList();
+    return true;
+  }
+
+  void onSelectNotification(String? payload) async {
+
+  }
+
+
+}

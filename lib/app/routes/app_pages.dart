@@ -1,0 +1,59 @@
+import 'package:get/get.dart';
+
+import '../modules/admin_panel/order_details_admin/binding/order_details_admin_binding.dart';
+import '../modules/admin_panel/order_details_admin/view/order_details_admin_view.dart';
+import '../modules/login/binding/login_binding.dart';
+import '../modules/login/views/login_view.dart';
+import '../modules/root/views/root_view.dart';
+import '../modules/root/binding/root_binding.dart';
+import '../modules/root/views/root_admin_view.dart';
+import '../modules/root/views/root_dropshipper_view.dart';
+import '../modules/root/views/root_supplier_view.dart';
+import '../modules/splash/binding/splash_binding.dart';
+import '../modules/splash/view/splash_screen_view.dart';
+
+part 'app_routes.dart';
+
+class AppPages {
+  AppPages._();
+
+  static const INITIAL = Routes.SPLASHSCREEN;
+
+  static final routes = <GetPage>[
+    GetPage(
+      name: _Paths.SPLASHSCREEN,
+      page: () => const SplashscreenView(),
+      binding: SplashscreenBinding(),
+    ),
+    GetPage(
+      name: _Paths.LOGIN,
+      page: () => LoginView(),
+      binding: LoginBinding(),
+    ),
+    GetPage(
+      name: _Paths.ROOT,
+      page: () => const RootView(),
+      binding: RootBinding(),
+    ),
+    GetPage(
+      name: _Paths.ROOT_ADMIN,
+      page: () => const RootAdminView(),
+      binding: RootBinding(),
+    ),
+    GetPage(
+      name: _Paths.ROOT_DROPSHIPPER,
+      page: () => const RootDropshipperView(),
+      binding: RootBinding(),
+    ),
+    GetPage(
+      name: _Paths.ROOT_SUPPLIER,
+      page: () => const RootSupplierView(),
+      binding: RootBinding(),
+    ),
+    GetPage(
+      name: _Paths.ORDER_DETAILS_ADMIN,
+      page: () => const OrderDetailsAdminView(),
+      binding: OrderDetailsAdminBinding(),
+    ),
+  ];
+}
