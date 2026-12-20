@@ -11,6 +11,7 @@ import '../../admin_panel/lead_admin/view/lead_admin_view.dart';
 import '../../admin_panel/order_admin/view/order_admin_view.dart';
 import '../../admin_panel/profile_admin/view/profile_admin_view.dart';
 import '../../admin_panel/support_ticket_admin/view/support_ticket_admin_view.dart';
+import '../../admin_panel/wa_template_admin/view/wa_template_admin_view.dart';
 import '../controller/root_controller.dart';
 
 class RootAdminView extends GetView<RootController> {
@@ -116,6 +117,8 @@ class RootAdminView extends GetView<RootController> {
             ? const LeadAdminView()
             : drawerPage == _ecommerceLeadsPage
             ? const EcommerceLeadAdminView()
+            : drawerPage == _waTemplatesPage
+            ? const WaTemplateAdminView()
             : drawerPage == 'Support Ticket'
             ? const SupportTicketAdminView()
             : drawerPage != null
@@ -280,6 +283,15 @@ class _AdminDrawer extends StatelessWidget {
                       icon: Icons.public_rounded,
                       accentColor: AppColors.accentBlue,
                       tag: 'WEB'.tr,
+                      controller: controller,
+                    ),
+                    const SizedBox(height: 8),
+                    _SmartDrawerTile(
+                      label: _waTemplatesPage,
+                      subtitle: 'Message templates, same as the web'.tr,
+                      icon: Icons.chat_rounded,
+                      accentColor: AppColors.greenTextColor,
+                      tag: 'WA'.tr,
                       controller: controller,
                     ),
 
@@ -1343,6 +1355,7 @@ IconData _drawerIcon(String label) {
     _appUpdatesPage => Icons.system_update_rounded,
     _leadManagerPage => Icons.person_search_rounded,
     _ecommerceLeadsPage => Icons.public_rounded,
+    _waTemplatesPage => Icons.chat_rounded,
     _ => Icons.widgets_outlined,
   };
 }
@@ -1350,6 +1363,7 @@ IconData _drawerIcon(String label) {
 const _appUpdatesPage = 'App Updates';
 const _leadManagerPage = 'Lead Manager';
 const _ecommerceLeadsPage = 'Ecommerce Leads';
+const _waTemplatesPage = 'WhatsApp Templates';
 
 Color _drawerAccentColor(String label) {
   return switch (label) {
@@ -1358,6 +1372,7 @@ Color _drawerAccentColor(String label) {
     'Support Ticket' => AppColors.golden,
     'Marketer' => AppColors.accentCoral,
     'Teammate' => AppColors.accentBlue,
+    _waTemplatesPage => AppColors.greenTextColor,
     _ => AppColors.primaryColor,
   };
 }

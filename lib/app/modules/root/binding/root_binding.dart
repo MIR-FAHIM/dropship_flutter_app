@@ -7,6 +7,7 @@ import '../../admin_panel/dropshipper_admin/binding/dropshipper_admin_binding.da
 import '../../admin_panel/order_admin/binding/order_admin_binding.dart';
 import '../../admin_panel/profile_admin/binding/profile_admin_binding.dart';
 import '../../admin_panel/support_ticket_admin/binding/support_ticket_admin_binding.dart';
+import '../../admin_panel/wa_template_admin/binding/wa_template_admin_binding.dart';
 import '../controller/root_controller.dart';
 
 class RootBinding extends Bindings {
@@ -20,5 +21,6 @@ class RootBinding extends Bindings {
     AppVersionAdminBinding().dependencies();
     LeadAdminBinding().dependencies();
     SupportTicketAdminBinding().dependencies();
+    WaTemplateAdminBinding().dependencies();
   }
 }

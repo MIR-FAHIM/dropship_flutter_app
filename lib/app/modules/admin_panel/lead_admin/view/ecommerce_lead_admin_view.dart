@@ -3,11 +3,11 @@ import 'package:get/get.dart';
 
 import '../../../../common/Color.dart';
 import '../controller/ecommerce_lead_admin_controller.dart';
-import '../controller/lead_admin_controller.dart';
 import '../model/ecommerce_lead_admin_model.dart';
 import '../model/lead_admin_model.dart';
 import 'lead_admin_helpers.dart';
 import 'lead_admin_sheets.dart';
+import '../../wa_template_admin/view/wa_template_send_sheet.dart';
 
 /// ইকমার্স ওয়েবসাইট লিড — mobile version of `/admin-panel/leads/ecommerce`.
 class EcommerceLeadAdminView extends GetView<EcommerceLeadAdminController> {
@@ -264,12 +264,15 @@ class _EcommerceLeadCard extends StatelessWidget {
                 if (lead.userPhone.isNotEmpty)
                   LeadContactButtons(
                     onCall: () => launchLeadUri(telUriFor(lead.userPhone)),
-                    onWhatsApp: () => showLeadWhatsAppTemplateSheet(
+                    onWhatsApp: () => showWaTemplateSendSheet(
                       context,
-                      Get.find<LeadAdminController>(),
-                      recipientName: lead.userName,
+                      targetType: 'ecommerce_lead',
+                      targetId: lead.id,
                       phone: lead.userPhone,
-                      initialTemplateId: 'ecommerce',
+                      name: lead.userName,
+                      audiences: const ['ecommerce_lead'],
+                      onSent: () =>
+                          Get.find<EcommerceLeadAdminController>().load(),
                     ),
                   ),
               ],

@@ -6,6 +6,7 @@ import '../controller/lead_admin_controller.dart';
 import '../model/lead_admin_model.dart';
 import 'lead_admin_helpers.dart';
 import 'lead_admin_sheets.dart';
+import '../../wa_template_admin/view/wa_template_send_sheet.dart';
 
 /// Lead Manager — the elevated dark-mode version of `/admin-panel/leads/manage`.
 class LeadAdminView extends GetView<LeadAdminController> {
@@ -1202,12 +1203,16 @@ class _LeadCard extends StatelessWidget {
               children: [
                 LeadContactButtons(
                   onCall: () => controller.makePhoneCall(lead.phone, lead),
-                  onWhatsApp: () => showLeadWhatsAppTemplateSheet(
+                  onWhatsApp: () => showWaTemplateSendSheet(
                     context,
-                    controller,
-                    recipientName: lead.name,
-                    phone: lead.phone,
-                    onOpened: () => controller.logContact(lead, 'whatsapp'),
+                    targetType: 'lead',
+                    targetId: lead.id,
+                    phone: lead.phoneNormalized.isNotEmpty
+                        ? lead.phoneNormalized
+                        : lead.phone,
+                    name: lead.name,
+                    audiences: ['lead', lead.role],
+                    onSent: () => controller.refreshLead(lead.id),
                   ),
                 ),
                 if (followup != null)

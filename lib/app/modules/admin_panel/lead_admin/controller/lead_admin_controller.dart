@@ -71,16 +71,6 @@ class LeadAdminController extends GetxController {
   final newTagController = TextEditingController();
   final followupNoteController = TextEditingController();
 
-  // WhatsApp template picker state.
-  static const whatsAppTemplates = <String, String>{
-    'ecommerce': 'Ecommerce website',
-    'inactive': 'Inactive user',
-    'product': 'Product shout-out',
-  };
-  final whatsAppTemplateId = 'inactive'.obs;
-  final whatsAppProductLinkController = TextEditingController();
-  final whatsAppProductLink = ''.obs;
-
   final editingLead = Rxn<LeadAdminModel>();
   final formRole = 'dropshipper'.obs;
   final formStatus = 'new'.obs;
@@ -143,7 +133,6 @@ class LeadAdminController extends GetxController {
     formNoteController.dispose();
     newTagController.dispose();
     followupNoteController.dispose();
-    whatsAppProductLinkController.dispose();
     super.onClose();
   }
 
@@ -511,62 +500,6 @@ class LeadAdminController extends GetxController {
     }
   }
 
-  String whatsAppMessagePreview(String name) {
-    final trimmedName = name.trim();
-    final greeting = trimmedName.isEmpty
-        ? 'Hi bhaiya,'
-        : 'Hi $trimmedName bhaiya,';
-    const checkIn = 'kemon achen?';
-
-    switch (whatsAppTemplateId.value) {
-      case 'ecommerce':
-        return '$greeting\n\n$checkIn\n\n'
-            'নিজের ব্র্যান্ডের ওয়েবসাইটে ResellerBrain-এর রেডি ক্যাটালগ দিয়ে ব্যবসা শুরু করুন! '
-            'পণ্য, স্টক, অর্ডার, প্যাকিং ও ডেলিভারি—সবকিছু আমাদের সাথে অটোমেটেড থাকবে। '
-            'আপনাকে ই-কমার্স নিয়ে বাড়তি চিন্তা করতে হবে না।\n\n'
-            '✨ যা থাকছে:\n'
-            '• Ready Product Catalog\n'
-            '• নিজস্ব ব্র্যান্ডের ওয়েবসাইট\n'
-            '• Automated Stock & Order Management\n'
-            '• Packing & Delivery Support\n'
-            '• Sales Dashboard & Reporting\n'
-            '• Regular Technical Support\n\n'
-            'মাত্র ১০,০০০ টাকায় এককালীন বিনিয়োগে আজীবনের জন্য!\n\n'
-            'আমাদের দক্ষ টেক টিম মাত্র ১ কর্মদিবসের মধ্যে সেটআপ ও টেস্টিং সম্পন্ন করে আপনার ব্যবসা চালু করার জন্য প্রস্তুত করে দেবে। '
-            'ব্যবসা শুরু করার পরও পাবেন নিয়মিত টেকনিক্যাল সাপোর্ট।\n\n'
-            'আমরা শুধু ই-কমার্স সেবা বিক্রি করতে চাই না, আপনাকে সাথে নিয়ে একটি সুন্দর ও হালাল ব্যবসা গড়ে তুলতে চাই। ❤️\n\n'
-            'আগ্রহী হলে জানাবেন। ধন্যবাদ, ResellerBrain-এর সাথে থাকার জন্য।';
-      case 'product':
-        final link = whatsAppProductLink.value.trim();
-        return '$greeting\n\n$checkIn\n\n'
-            'এই সপ্তাহে বিক্রির জন্য একটি promising product আমাদের কাছে রয়েছে! '
-            'সঠিকভাবে মার্কেটিং করতে পারলে এই পণ্য থেকে ভালো বিক্রির আশা করা যায়। '
-            'ইতোমধ্যে আমাদের কয়েকজন রিসেলার পণ্যটি বিক্রি করে ভালো সাড়া পাচ্ছেন।\n\n'
-            'পণ্যের বিস্তারিত দেখে নিতে পারেন:\n'
-            '${link.isEmpty ? '{link}' : link}\n\n'
-            'আগ্রহী হলে জানাবেন।';
-      case 'inactive':
-      default:
-        return '$greeting\n\n$checkIn\n\n'
-            'কিছুদিন আগে ResellerBrain-এ রেজিস্ট্রেশন করেছিলেন, কিন্তু এরপর আর লগইন বা কোনো কার্যক্রম দেখা যায়নি ভাইয়া। তাই আপনার কাছে ছোট্ট দুটি প্রশ্ন ছিল। মাত্র ২ মিনিট সময় দিতে পারবেন?\n\n'
-            '১. লগইন করতে কোনো সমস্যায় পড়েছিলেন? অথবা ResellerBrain কীভাবে ব্যবহার করে ব্যবসা শুরু করবেন, সে বিষয়ে কি আমাদের গাইডলাইন প্রয়োজন?\n\n'
-            '২. ResellerBrain-এর সাথে কীভাবে কাজ করবেন, তা কি বুঝতে অসুবিধা হয়েছে? আমরা কি আপনাকে শুরু থেকে গাইড করে একটি সফল ব্যবসা গড়ে তুলতে সাহায্য করতে পারি?\n\n'
-            'আপনি উত্তর দিলে আমাদের টিম সময় নিয়ে আপনার সাথে কথা বলবে এবং প্রয়োজনীয় সহযোগিতা করবে।\n\n'
-            'ধন্যবাদ, ResellerBrain-এর সাথে থাকার জন্য।';
-    }
-  }
-
-  Future<void> sendWhatsAppTemplate(
-    String phone,
-    String name, {
-    Future<void> Function()? onOpened,
-  }) async {
-    final uri = whatsAppUriFor(phone, message: whatsAppMessagePreview(name));
-    Get.back<void>();
-    await launchLeadUri(uri);
-    if (onOpened != null) unawaited(onOpened());
-  }
-
   // ---- Writes ------------------------------------------------------------
 
   /// Returns (error, warning). Warning is set when the phone already belongs
@@ -651,6 +584,27 @@ class LeadAdminController extends GetxController {
   }
 
   /// Fire-and-forget like the web: open the app, then log the contact.
+  /// Reloads one lead (after a WhatsApp template was sent: the server already
+  /// logged the contact, so the list and stats are refreshed from it).
+  Future<void> refreshLead(int id) async {
+    final token = _token;
+    if (token == null) return;
+    try {
+      final response = await _repository.getLead(id, token);
+      final data = response['data'];
+      if (response['status'] == 'success' && data is Map) {
+        final json = Map<String, dynamic>.from(data);
+        final leadJson = json['lead'] is Map ? Map<String, dynamic>.from(json['lead'] as Map) : json;
+        final updated = LeadAdminModel.fromJson(leadJson);
+        final index = leads.indexWhere((l) => l.id == id);
+        if (index != -1) leads[index] = updated;
+      }
+    } catch (_) {
+      // The list refreshes on the next load anyway.
+    }
+    unawaited(loadStats());
+  }
+
   Future<void> logContact(LeadAdminModel lead, String channel) async {
     final token = _token;
     if (token == null) return;

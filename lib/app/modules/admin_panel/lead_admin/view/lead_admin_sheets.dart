@@ -5,204 +5,11 @@ import '../../../../common/Color.dart';
 import '../controller/lead_admin_controller.dart';
 import '../model/lead_admin_model.dart';
 import 'lead_admin_helpers.dart';
+import '../../wa_template_admin/view/wa_template_send_sheet.dart';
 
 // ---------------------------------------------------------------------------
 // New lead / Edit lead (web: QuickAddLead + LeadEditModal)
 // ---------------------------------------------------------------------------
-
-Future<void> showLeadWhatsAppTemplateSheet(
-  BuildContext context,
-  LeadAdminController controller, {
-  required String recipientName,
-  required String phone,
-  String initialTemplateId = 'inactive',
-  Future<void> Function()? onOpened,
-}) {
-  controller.whatsAppTemplateId.value = initialTemplateId;
-  controller.whatsAppProductLinkController.clear();
-  controller.whatsAppProductLink.value = '';
-
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: const Color(0xFF101725),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      side: BorderSide(color: Color(0xFF1E293B), width: 1),
-    ),
-    builder: (_) => _LeadWhatsAppTemplateSheet(
-      controller: controller,
-      recipientName: recipientName,
-      phone: phone,
-      onOpened: onOpened,
-    ),
-  );
-}
-
-class _LeadWhatsAppTemplateSheet extends StatelessWidget {
-  const _LeadWhatsAppTemplateSheet({
-    required this.controller,
-    required this.recipientName,
-    required this.phone,
-    this.onOpened,
-  });
-
-  final LeadAdminController controller;
-  final String recipientName;
-  final String phone;
-  final Future<void> Function()? onOpened;
-
-  @override
-  Widget build(BuildContext context) {
-    final textColor = AppColors.homeTextColor1;
-    final mutedColor = AppColors.homeTextColor3;
-
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          18,
-          20,
-          MediaQuery.of(context).viewInsets.bottom + 20,
-        ),
-        child: SingleChildScrollView(
-          child: Obx(() {
-            final selected = controller.whatsAppTemplateId.value;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.chat_rounded, color: Color(0xFF25D366)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'WhatsApp message',
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Close',
-                      onPressed: Get.back,
-                      icon: Icon(Icons.close, color: mutedColor),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'For ${recipientName.trim().isEmpty ? phone : recipientName}',
-                  style: TextStyle(color: mutedColor, fontSize: 13),
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  initialValue: selected,
-                  dropdownColor: const Color(0xFF101725),
-                  style: TextStyle(color: textColor, fontSize: 14),
-                  decoration: InputDecoration(
-                    labelText: 'Choose a template',
-                    labelStyle: TextStyle(color: mutedColor),
-                    filled: true,
-                    fillColor: const Color(0xFF090D13),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFF1E293B)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFF1E293B)),
-                    ),
-                  ),
-                  items: LeadAdminController.whatsAppTemplates.entries
-                      .map(
-                        (entry) => DropdownMenuItem<String>(
-                          value: entry.key,
-                          child: Text(entry.value),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      controller.whatsAppTemplateId.value = value;
-                    }
-                  },
-                ),
-                if (selected == 'product') ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: controller.whatsAppProductLinkController,
-                    onChanged: (value) =>
-                        controller.whatsAppProductLink.value = value,
-                    style: TextStyle(color: textColor),
-                    keyboardType: TextInputType.url,
-                    decoration: InputDecoration(
-                      labelText: 'Product link',
-                      hintText: 'https://…',
-                      labelStyle: TextStyle(color: mutedColor),
-                      hintStyle: TextStyle(
-                        color: mutedColor.withValues(alpha: 0.6),
-                      ),
-                      filled: true,
-                      fillColor: const Color(0xFF090D13),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFF1E293B)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFF1E293B)),
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 14),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF090D13),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFF1E293B)),
-                  ),
-                  child: SelectableText(
-                    controller.whatsAppMessagePreview(recipientName),
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: 13.5,
-                      height: 1.5,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () => controller.sendWhatsAppTemplate(
-                      phone,
-                      recipientName,
-                      onOpened: onOpened,
-                    ),
-                    icon: const Icon(Icons.open_in_new_rounded),
-                    label: const Text('Open WhatsApp'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF128C4A),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          }),
-        ),
-      ),
-    );
-  }
-}
 
 Future<void> showLeadFormSheet(
   BuildContext context,
@@ -1015,13 +822,16 @@ class _LeadNoteSheet extends StatelessWidget {
                       LeadContactButtons(
                         onCall: () =>
                             controller.makePhoneCall(lead.phone, lead),
-                        onWhatsApp: () => showLeadWhatsAppTemplateSheet(
+                        onWhatsApp: () => showWaTemplateSendSheet(
                           context,
-                          controller,
-                          recipientName: lead.name,
-                          phone: lead.phone,
-                          onOpened: () =>
-                              controller.logContact(lead, 'whatsapp'),
+                          targetType: 'lead',
+                          targetId: lead.id,
+                          phone: lead.phoneNormalized.isNotEmpty
+                              ? lead.phoneNormalized
+                              : lead.phone,
+                          name: lead.name,
+                          audiences: ['lead', lead.role],
+                          onSent: () => controller.refreshLead(lead.id),
                         ),
                       ),
                     ],
