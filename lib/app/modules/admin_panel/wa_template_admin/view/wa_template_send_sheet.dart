@@ -19,6 +19,7 @@ const _waGreen = Color(0xFF25D366);
 ///       onSent: () => controller.refreshLead(lead.id));
 ///
 /// targetType: lead | ecommerce_lead | user | wa_conversation | phone.
+/// [defaultBody]: text with {placeholders}, filled in and ready when it opens.
 /// Sending records the message on the server, which also logs the lead
 /// contact (or marks an ecommerce lead contacted); [onSent] runs after that.
 Future<void> showWaTemplateSendSheet(
@@ -28,6 +29,7 @@ Future<void> showWaTemplateSendSheet(
   String? phone,
   String? name,
   List<String> audiences = const [],
+  String? defaultBody,
   Future<void> Function()? onSent,
 }) {
   final tag = 'wa-send-${DateTime.now().microsecondsSinceEpoch}';
@@ -38,6 +40,7 @@ Future<void> showWaTemplateSendSheet(
       phone: phone,
       name: name,
       audiences: audiences,
+      defaultBody: defaultBody,
     ),
     tag: tag,
   );

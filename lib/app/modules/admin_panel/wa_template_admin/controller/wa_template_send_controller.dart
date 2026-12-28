@@ -36,6 +36,7 @@ class WaTemplateSendController extends GetxController {
     this.phone,
     this.name,
     this.audiences = const [],
+    this.defaultBody,
     WaTemplateRepository? repository,
     AuthService? authService,
   }) : _repository = repository ?? WaTemplateRepository(),
@@ -47,6 +48,9 @@ class WaTemplateSendController extends GetxController {
   final String? phone;
   final String? name;
   final List<String> audiences;
+
+  /// Text with {placeholders} the server fills in when the sheet opens.
+  final String? defaultBody;
 
   final WaTemplateRepository _repository;
   final AuthService _authService;
@@ -107,17 +111,30 @@ class WaTemplateSendController extends GetxController {
     final token = _token;
     if (token == null) return;
     // Who is this? (phone, name and which audiences suit them)
+    isRendering.value = defaultBody != null;
     try {
-      final response = await _repository.render(_targetBody(), token);
+      final response = await _repository.render({
+        ..._targetBody(),
+        if (defaultBody != null) 'body': defaultBody,
+      }, token);
       final data = response['data'];
       if (response['status'] == 'success' && data is Map) {
         final r = WaRenderResult.fromJson(Map<String, dynamic>.from(data));
         contextPhone.value = r.phone;
         contextName.value = r.name;
         contextAudiences.assignAll(r.audiences);
+        // Not over something the admin already typed or picked.
+        if (defaultBody != null &&
+            selectedId.value == null &&
+            textController.text.isEmpty) {
+          textController.text = r.text;
+          missing.assignAll(r.missing);
+        }
       }
     } catch (_) {
       // Falls back to the phone and name we were given.
+    } finally {
+      isRendering.value = false;
     }
     unawaited(_loadRecent(token));
     await _loadTemplates(token);

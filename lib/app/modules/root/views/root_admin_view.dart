@@ -10,7 +10,7 @@ import '../../admin_panel/lead_admin/view/ecommerce_lead_admin_view.dart';
 import '../../admin_panel/lead_admin/view/lead_admin_view.dart';
 import '../../admin_panel/order_admin/view/order_admin_view.dart';
 import '../../admin_panel/profile_admin/view/profile_admin_view.dart';
-import '../../admin_panel/support_ticket_admin/view/support_ticket_admin_view.dart';
+import '../../admin_panel/login_help_admin/view/support_desk_admin_view.dart';
 import '../../admin_panel/wa_template_admin/view/wa_template_admin_view.dart';
 import '../controller/root_controller.dart';
 
@@ -120,7 +120,7 @@ class RootAdminView extends GetView<RootController> {
             : drawerPage == _waTemplatesPage
             ? const WaTemplateAdminView()
             : drawerPage == 'Support Ticket'
-            ? const SupportTicketAdminView()
+            ? const SupportDeskAdminView()
             : drawerPage != null
             ? _DrawerPagePlaceholder(
                 label: drawerPage,
@@ -234,7 +234,7 @@ class _AdminDrawer extends StatelessWidget {
                     const SizedBox(height: 8),
                     _SmartDrawerTile(
                       label: 'Support Ticket',
-                      subtitle: 'Customer disputes & support tickets'.tr,
+                      subtitle: 'Support tickets & login help'.tr,
                       icon: Icons.support_agent_rounded,
                       accentColor: AppColors.golden,
                       tag: 'HELP DESK'.tr,

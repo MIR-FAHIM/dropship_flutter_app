@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../admin_panel/app_version_admin/binding/app_version_admin_binding.dart';
 import '../../admin_panel/home_admin/binding/home_admin_binding.dart';
 import '../../admin_panel/lead_admin/binding/lead_admin_binding.dart';
+import '../../admin_panel/login_help_admin/binding/login_help_binding.dart';
 import '../../admin_panel/dropshipper_admin/binding/dropshipper_admin_binding.dart';
 import '../../admin_panel/order_admin/binding/order_admin_binding.dart';
 import '../../admin_panel/profile_admin/binding/profile_admin_binding.dart';
@@ -21,6 +22,7 @@ class RootBinding extends Bindings {
     AppVersionAdminBinding().dependencies();
     LeadAdminBinding().dependencies();
     SupportTicketAdminBinding().dependencies();
+    LoginHelpBinding().dependencies();
     WaTemplateAdminBinding().dependencies();
   }
 }
