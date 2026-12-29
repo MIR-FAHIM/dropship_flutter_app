@@ -5,27 +5,13 @@ import '../../../../common/Color.dart';
 import '../../lead_admin/view/lead_admin_helpers.dart' show showLeadSnack;
 import '../../wa_template_admin/view/wa_template_send_sheet.dart';
 import '../controller/login_help_controller.dart';
+import '../model/login_help_messages.dart';
 import '../model/login_help_model.dart';
 import 'reset_password_sheet.dart';
 
 const _cardBg = Color(0xFF101725);
 const _border = Color(0xFF1E293B);
 const _waGreen = Color(0xFF128C4A);
-
-/// {name|ভাই} and {admin_name} are filled in by the server. Keep it the same
-/// as HELP_MESSAGE in the web's LoginHelpTab.jsx.
-const loginHelpMessage = '''
-আসসালামু আলাইকুম {name|ভাই}!
-
-আমরা দেখলাম আপনি ResellerBrain-এ লগইন করার চেষ্টা করেছেন, কিন্তু পাসওয়ার্ড না মেলায় লগইন হয়নি।
-
-আমরা কি আপনাকে সাহায্য করব, নাকি আপনার পাসওয়ার্ড রিসেট করে দেব?
-
-নিজে রিসেট করতে চাইলে এই লিংকে যান:
-👉 https://resellerbrain.com/forgot-password
-
-ধন্যবাদ,
-{admin_name}, ResellerBrain Team''';
 
 /// "28 Dec, 3:05 PM" in Bangladesh time, whatever the phone's own clock says.
 String dhakaTime(DateTime? value) {
@@ -89,19 +75,29 @@ class LoginHelpView extends GetView<LoginHelpController> {
   }
 
   Future<void> _reset(BuildContext context, LoginHelpPerson person) async {
-    if (await showResetPasswordSheet(context, controller, person)) {
+    final password = await showResetPasswordSheet(context, controller, person);
+    if (password == null) return;
+    if (context.mounted && person.phone.isNotEmpty) {
+      // Next step: send them the new password. No snack here, it would cover the buttons.
+      await _message(context, person, password: password);
+    } else {
       showLeadSnack('পাসওয়ার্ড রিসেট হয়েছে');
     }
   }
 
-  Future<void> _message(BuildContext context, LoginHelpPerson person) async {
+  Future<void> _message(
+    BuildContext context,
+    LoginHelpPerson person, {
+    String password = '',
+  }) async {
     await showWaTemplateSendSheet(
       context,
       targetType: 'user',
       targetId: person.userId,
       phone: person.phone,
       name: person.name,
-      defaultBody: loginHelpMessage,
+      readyMessages: loginHelpMessages(person, password: password),
+      startWith: password.isEmpty ? 0 : 1,
     );
     await controller.load(); // shows "Messaged" when it was sent or copied
   }

@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../services/auth_service.dart';
+import '../model/wa_ready_message.dart';
 import '../model/wa_template_model.dart';
 import '../repository/wa_template_repository.dart';
 
@@ -36,10 +37,12 @@ class WaTemplateSendController extends GetxController {
     this.phone,
     this.name,
     this.audiences = const [],
-    this.defaultBody,
+    this.readyMessages = const [],
+    int startWith = 0,
     WaTemplateRepository? repository,
     AuthService? authService,
-  }) : _repository = repository ?? WaTemplateRepository(),
+  }) : readyIndex = startWith.obs,
+       _repository = repository ?? WaTemplateRepository(),
        _authService = authService ?? Get.find<AuthService>();
 
   /// lead | ecommerce_lead | user | wa_conversation | phone
@@ -49,8 +52,9 @@ class WaTemplateSendController extends GetxController {
   final String? name;
   final List<String> audiences;
 
-  /// Text with {placeholders} the server fills in when the sheet opens.
-  final String? defaultBody;
+  /// When given, only these are offered, not the saved templates.
+  final List<WaReadyMessage> readyMessages;
+  final RxInt readyIndex;
 
   final WaTemplateRepository _repository;
   final AuthService _authService;
@@ -108,33 +112,22 @@ class WaTemplateSendController extends GetxController {
   }
 
   Future<void> _start() async {
+    if (readyMessages.isNotEmpty) pickReady(readyIndex.value);
     final token = _token;
     if (token == null) return;
+    if (readyMessages.isNotEmpty) return _loadRecent(token);
     // Who is this? (phone, name and which audiences suit them)
-    isRendering.value = defaultBody != null;
     try {
-      final response = await _repository.render({
-        ..._targetBody(),
-        if (defaultBody != null) 'body': defaultBody,
-      }, token);
+      final response = await _repository.render(_targetBody(), token);
       final data = response['data'];
       if (response['status'] == 'success' && data is Map) {
         final r = WaRenderResult.fromJson(Map<String, dynamic>.from(data));
         contextPhone.value = r.phone;
         contextName.value = r.name;
         contextAudiences.assignAll(r.audiences);
-        // Not over something the admin already typed or picked.
-        if (defaultBody != null &&
-            selectedId.value == null &&
-            textController.text.isEmpty) {
-          textController.text = r.text;
-          missing.assignAll(r.missing);
-        }
       }
     } catch (_) {
       // Falls back to the phone and name we were given.
-    } finally {
-      isRendering.value = false;
     }
     unawaited(_loadRecent(token));
     await _loadTemplates(token);
@@ -186,6 +179,18 @@ class WaTemplateSendController extends GetxController {
     } catch (_) {}
   }
 
+  void pickReady(int index) {
+    readyIndex.value = index;
+    textController.text = readyMessages[index].body;
+  }
+
+  /// Stops a "new password" message that has no password in it.
+  String? get _notReady =>
+      readyMessages.isNotEmpty &&
+          WaReadyMessage.needsPassword(textController.text)
+      ? 'মেসেজে আগে নতুন পাসওয়ার্ডটি লিখুন'
+      : null;
+
   /// Fill the chosen template for this person (null = write your own).
   Future<String?> pick(WaTemplateModel? template) async {
     selectedId.value = template?.id;
@@ -226,7 +231,11 @@ class WaTemplateSendController extends GetxController {
         ..._targetBody(),
         if ((toPhone ?? '').isNotEmpty) 'phone': toPhone,
         'channel': channel,
-        'body': textController.text,
+        'body': readyMessages.isEmpty
+            ? textController.text
+            : readyMessages[readyIndex.value].withoutPassword(
+                textController.text,
+              ),
       }, token);
     } catch (_) {
       // Saving the history must never block contacting the person.
@@ -235,6 +244,7 @@ class WaTemplateSendController extends GetxController {
 
   /// Opens WhatsApp with the message. Returns an error message or null.
   Future<String?> openWhatsApp() async {
+    if (_notReady != null) return _notReady;
     final text = textController.text.trim();
     final uri = waLinkFor(toPhone, text);
     if (uri == null) return 'এই ব্যক্তির কোনো ফোন নম্বর নেই';
@@ -250,11 +260,13 @@ class WaTemplateSendController extends GetxController {
     return null;
   }
 
-  Future<bool> copy() async {
+  /// Returns an error message or null.
+  Future<String?> copy() async {
     final text = textController.text;
-    if (text.trim().isEmpty) return false;
+    if (text.trim().isEmpty) return 'মেসেজ খালি';
+    if (_notReady != null) return _notReady;
     await Clipboard.setData(ClipboardData(text: text));
     unawaited(_record('copy'));
-    return true;
+    return null;
   }
 }

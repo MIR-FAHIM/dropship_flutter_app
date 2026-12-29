@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../../../common/Color.dart';
 import '../../lead_admin/view/lead_admin_helpers.dart' show showLeadSnack;
 import '../controller/wa_template_send_controller.dart';
+import '../model/wa_ready_message.dart';
 import '../model/wa_template_model.dart';
 
 const _sheetBg = Color(0xFF101725);
@@ -19,7 +20,8 @@ const _waGreen = Color(0xFF25D366);
 ///       onSent: () => controller.refreshLead(lead.id));
 ///
 /// targetType: lead | ecommerce_lead | user | wa_conversation | phone.
-/// [defaultBody]: text with {placeholders}, filled in and ready when it opens.
+/// [readyMessages]: offered in place of the saved templates; [startWith] is the
+/// one that is open first.
 /// Sending records the message on the server, which also logs the lead
 /// contact (or marks an ecommerce lead contacted); [onSent] runs after that.
 Future<void> showWaTemplateSendSheet(
@@ -29,7 +31,8 @@ Future<void> showWaTemplateSendSheet(
   String? phone,
   String? name,
   List<String> audiences = const [],
-  String? defaultBody,
+  List<WaReadyMessage> readyMessages = const [],
+  int startWith = 0,
   Future<void> Function()? onSent,
 }) {
   final tag = 'wa-send-${DateTime.now().microsecondsSinceEpoch}';
@@ -40,7 +43,8 @@ Future<void> showWaTemplateSendSheet(
       phone: phone,
       name: name,
       audiences: audiences,
-      defaultBody: defaultBody,
+      readyMessages: readyMessages,
+      startWith: startWith,
     ),
     tag: tag,
   );
@@ -53,14 +57,28 @@ Future<void> showWaTemplateSendSheet(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       side: BorderSide(color: _border, width: 1),
     ),
-    builder: (_) => _WaTemplateSendSheet(controller: controller, onSent: onSent),
+    builder: (_) =>
+        _WaTemplateSendSheet(controller: controller, onSent: onSent),
   ).whenComplete(() => Get.delete<WaTemplateSendController>(tag: tag));
 }
 
 String _fmt(DateTime? d) {
   if (d == null) return '';
   final l = d.toLocal();
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
   final h = l.hour % 12 == 0 ? 12 : l.hour % 12;
   final m = l.minute.toString().padLeft(2, '0');
   return '${l.day} ${months[l.month - 1]}, $h:$m ${l.hour < 12 ? 'AM' : 'PM'}';
@@ -154,67 +172,86 @@ class _WaTemplateSendSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
 
-                  // Template list
-                  TextField(
-                    controller: controller.searchController,
-                    style: TextStyle(color: textColor, fontSize: 13.5),
-                    decoration: deco(
-                      'টেমপ্লেট খুঁজুন',
-                      prefix: Icon(Icons.search, color: muted, size: 18),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 132,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
+                  if (controller.readyMessages.isNotEmpty)
+                    Row(
                       children: [
-                        _TemplateCard(
-                          title: '✏️ নিজে লিখুন',
-                          subtitle: 'টেমপ্লেট ছাড়া',
-                          body: '',
-                          selected: controller.selectedId.value == null,
-                          onTap: () => controller.pick(null),
-                        ),
-                        if (controller.isLoadingTemplates.value)
-                          Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Center(
-                              child: SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: muted,
+                        for (final (i, m) in controller.readyMessages.indexed)
+                          Expanded(
+                            child: _TemplateCard(
+                              title: m.title,
+                              subtitle: m.subtitle,
+                              body: '',
+                              selected: controller.readyIndex.value == i,
+                              onTap: () => controller.pickReady(i),
+                            ),
+                          ),
+                      ],
+                    )
+                  else ...[
+                    // Template list
+                    TextField(
+                      controller: controller.searchController,
+                      style: TextStyle(color: textColor, fontSize: 13.5),
+                      decoration: deco(
+                        'টেমপ্লেট খুঁজুন',
+                        prefix: Icon(Icons.search, color: muted, size: 18),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 132,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          _TemplateCard(
+                            title: '✏️ নিজে লিখুন',
+                            subtitle: 'টেমপ্লেট ছাড়া',
+                            body: '',
+                            selected: controller.selectedId.value == null,
+                            onTap: () => controller.pick(null),
+                          ),
+                          if (controller.isLoadingTemplates.value)
+                            Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Center(
+                                child: SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: muted,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        if (!controller.isLoadingTemplates.value &&
-                            templates.isEmpty)
-                          Container(
-                            width: 200,
-                            padding: const EdgeInsets.all(12),
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'এই ধরনের কোনো টেমপ্লেট নেই। Drawer → WhatsApp Templates থেকে যোগ করুন।',
-                              style: TextStyle(color: muted, fontSize: 12),
+                          if (!controller.isLoadingTemplates.value &&
+                              templates.isEmpty)
+                            Container(
+                              width: 200,
+                              padding: const EdgeInsets.all(12),
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'এই ধরনের কোনো টেমপ্লেট নেই। Drawer → WhatsApp Templates থেকে যোগ করুন।',
+                                style: TextStyle(color: muted, fontSize: 12),
+                              ),
                             ),
-                          ),
-                        for (final t in templates)
-                          _TemplateCard(
-                            title: t.name,
-                            subtitle: waAudienceLabel(t.audience),
-                            body: t.body,
-                            selected: controller.selectedId.value == t.id,
-                            onTap: () async {
-                              final error = await controller.pick(t);
-                              if (error != null) showLeadSnack(error, error: true);
-                            },
-                          ),
-                      ],
+                          for (final t in templates)
+                            _TemplateCard(
+                              title: t.name,
+                              subtitle: waAudienceLabel(t.audience),
+                              body: t.body,
+                              selected: controller.selectedId.value == t.id,
+                              onTap: () async {
+                                final error = await controller.pick(t);
+                                if (error != null) {
+                                  showLeadSnack(error, error: true);
+                                }
+                              },
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: 12),
 
                   // Message
@@ -261,7 +298,10 @@ class _WaTemplateSendSheet extends StatelessWidget {
                       child: Text(
                         'এই তথ্যগুলো পাওয়া যায়নি, তাই ফাঁকা রাখা হয়েছে: '
                         '${controller.missing.map((k) => '{$k}').join(', ')} — পাঠানোর আগে দেখে নিন।',
-                        style: TextStyle(color: AppColors.golden, fontSize: 11.5),
+                        style: TextStyle(
+                          color: AppColors.golden,
+                          fontSize: 11.5,
+                        ),
                       ),
                     ),
                   if (controller.recent.isNotEmpty)
@@ -280,9 +320,11 @@ class _WaTemplateSendSheet extends StatelessWidget {
                       OutlinedButton.icon(
                         onPressed: controller.hasText.value
                             ? () async {
-                                if (await controller.copy()) {
-                                  showLeadSnack('মেসেজ কপি হয়েছে');
-                                }
+                                final error = await controller.copy();
+                                showLeadSnack(
+                                  error ?? 'মেসেজ কপি হয়েছে',
+                                  error: error != null,
+                                );
                               }
                             : null,
                         icon: const Icon(Icons.copy_rounded, size: 18),

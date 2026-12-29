@@ -42,6 +42,7 @@ void main() {
   setUp(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('plugins.flutter.io/path_provider'), (_) async => '.dart_tool/test_storage');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (_) async => null); // clipboard
     calls.clear();
     answer = null;
     final auth = AuthService()..currentUser.value = AuthSession.fromJson({'token': 't', 'id': 9});
@@ -88,7 +89,17 @@ void main() {
     await tester.tap(find.text('WhatsApp').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('আসসালামু আলাইকুম Karim!'), findsOneWidget);
-    expect(calls.where((c) => c.startsWith('POST') && c.contains('templates/render') && c.contains('"target_type":"user"')), hasLength(1));
+    expect(find.textContaining('নিজে লিখুন'), findsNothing); // only the two messages
+    expect(find.text('লগইন সাহায্য'), findsOneWidget);
+
+    // The second message without a password can't be sent by mistake.
+    await tester.tap(find.text('নতুন পাসওয়ার্ড'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ইমেইল: p1@example.test'), findsOneWidget);
+    await tester.tap(find.text('কপি'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('মেসেজে আগে নতুন পাসওয়ার্ডটি লিখুন'), findsOneWidget);
+    expect(calls.where((c) => c.contains('templates/use')), isEmpty);
   });
 
   screen('password reset checks the fields, asks first, then saves', (tester) async {
@@ -125,8 +136,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('হ্যাঁ, পরিবর্তন করুন'));
     await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsNothing);
     expect(calls.where((c) => c.startsWith('POST users/1/reset-password')), hasLength(2));
+
+    // The new password message opens by itself, and the history never gets the password.
+    expect(find.textContaining('পাসওয়ার্ড: abcde1'), findsOneWidget);
+    await tester.ensureVisible(find.text('কপি'));
+    await tester.tap(find.text('কপি'));
+    await tester.pumpAndSettle();
+    final saved = calls.singleWhere((c) => c.contains('templates/use'));
+    expect(saved, contains('পাসওয়ার্ড: ••••'));
+    expect(saved, isNot(contains('abcde1')));
   });
 
   screen('a product manager sees why the list is empty', (tester) async {

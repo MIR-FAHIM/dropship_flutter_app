@@ -11,13 +11,13 @@ const _fieldBg = Color(0xFF090D13);
 const _border = Color(0xFF1E293B);
 
 /// Admin sets a new password for one dropshipper (web: AdminResetPasswordCard).
-/// True when the password was changed.
-Future<bool> showResetPasswordSheet(
+/// Returns the new password when it was changed, so it can be sent to them.
+Future<String?> showResetPasswordSheet(
   BuildContext context,
   LoginHelpController help,
   LoginHelpPerson person,
-) async {
-  final done = await showModalBottomSheet<bool>(
+) {
+  return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     backgroundColor: _sheetBg,
@@ -33,7 +33,6 @@ Future<bool> showResetPasswordSheet(
           _ResetPasswordSheet(form: form, help: help, person: person),
     ),
   );
-  return done ?? false;
 }
 
 class _ResetPasswordSheet extends StatelessWidget {
@@ -76,17 +75,18 @@ class _ResetPasswordSheet extends StatelessWidget {
     );
     if (sure != true) return;
 
+    final password = form.password.text;
     form.isSaving.value = true;
     final error = await help.resetPassword(
       person,
-      password: form.password.text,
+      password: password,
       confirmation: form.confirmation.text,
       note: form.note.text,
     );
     if (!context.mounted) return;
     form.isSaving.value = false;
     form.serverError.value = error;
-    if (error == null) Navigator.pop(context, true);
+    if (error == null) Navigator.pop(context, password);
   }
 
   @override
