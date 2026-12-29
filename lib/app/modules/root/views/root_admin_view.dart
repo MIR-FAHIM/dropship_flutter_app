@@ -9,6 +9,7 @@ import '../../admin_panel/home_admin/view/home_admin_view.dart';
 import '../../admin_panel/lead_admin/view/ecommerce_lead_admin_view.dart';
 import '../../admin_panel/lead_admin/view/lead_admin_view.dart';
 import '../../admin_panel/order_admin/view/order_admin_view.dart';
+import '../../admin_panel/potential_dropshippers_admin/view/potential_dropshippers_view.dart';
 import '../../admin_panel/profile_admin/view/profile_admin_view.dart';
 import '../../admin_panel/login_help_admin/view/support_desk_admin_view.dart';
 import '../../admin_panel/wa_template_admin/view/wa_template_admin_view.dart';
@@ -117,6 +118,8 @@ class RootAdminView extends GetView<RootController> {
             ? const LeadAdminView()
             : drawerPage == _ecommerceLeadsPage
             ? const EcommerceLeadAdminView()
+            : drawerPage == _potentialPage
+            ? const PotentialDropshippersView()
             : drawerPage == _waTemplatesPage
             ? const WaTemplateAdminView()
             : drawerPage == 'Support Ticket'
@@ -238,6 +241,15 @@ class _AdminDrawer extends StatelessWidget {
                       icon: Icons.support_agent_rounded,
                       accentColor: AppColors.golden,
                       tag: 'HELP DESK'.tr,
+                      controller: controller,
+                    ),
+                    const SizedBox(height: 8),
+                    _SmartDrawerTile(
+                      label: _potentialPage,
+                      subtitle: 'Invite to a campaign or marketing'.tr,
+                      icon: Icons.trending_up_rounded,
+                      accentColor: AppColors.greenTextColor,
+                      tag: 'GROWTH'.tr,
                       controller: controller,
                     ),
                     const SizedBox(height: 8),
@@ -1356,6 +1368,7 @@ IconData _drawerIcon(String label) {
     _leadManagerPage => Icons.person_search_rounded,
     _ecommerceLeadsPage => Icons.public_rounded,
     _waTemplatesPage => Icons.chat_rounded,
+    _potentialPage => Icons.trending_up_rounded,
     _ => Icons.widgets_outlined,
   };
 }
@@ -1364,6 +1377,7 @@ const _appUpdatesPage = 'App Updates';
 const _leadManagerPage = 'Lead Manager';
 const _ecommerceLeadsPage = 'Ecommerce Leads';
 const _waTemplatesPage = 'WhatsApp Templates';
+const _potentialPage = 'Potential Dropshippers';
 
 Color _drawerAccentColor(String label) {
   return switch (label) {
@@ -1373,6 +1387,7 @@ Color _drawerAccentColor(String label) {
     'Marketer' => AppColors.accentCoral,
     'Teammate' => AppColors.accentBlue,
     _waTemplatesPage => AppColors.greenTextColor,
+    _potentialPage => AppColors.greenTextColor,
     _ => AppColors.primaryColor,
   };
 }

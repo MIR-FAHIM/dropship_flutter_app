@@ -10,6 +10,8 @@ abstract class Routes {
   static const SPLASHSCREEN = _Paths.SPLASHSCREEN;
   static const LOGIN = _Paths.LOGIN;
   static const ORDER_DETAILS_ADMIN = _Paths.ORDER_DETAILS_ADMIN;
+  static const POTENTIAL_DROPSHIPPERS_ADMIN =
+      _Paths.POTENTIAL_DROPSHIPPERS_ADMIN;
 
   static String forUserType(String? userType) {
     switch (userType?.trim().toLowerCase()) {
@@ -36,4 +38,6 @@ abstract class _Paths {
   static const SPLASHSCREEN = '/splash';
   static const LOGIN = '/login';
   static const ORDER_DETAILS_ADMIN = '/root/admin/order-details';
+  static const POTENTIAL_DROPSHIPPERS_ADMIN =
+      '/root/admin/potential-dropshippers';
 }

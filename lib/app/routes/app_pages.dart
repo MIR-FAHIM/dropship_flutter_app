@@ -1,7 +1,10 @@
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../modules/admin_panel/order_details_admin/binding/order_details_admin_binding.dart';
 import '../modules/admin_panel/order_details_admin/view/order_details_admin_view.dart';
+import '../modules/admin_panel/potential_dropshippers_admin/binding/potential_dropshippers_binding.dart';
+import '../modules/admin_panel/potential_dropshippers_admin/view/potential_dropshippers_view.dart';
 import '../modules/login/binding/login_binding.dart';
 import '../modules/login/views/login_view.dart';
 import '../modules/root/views/root_view.dart';
@@ -54,6 +57,15 @@ class AppPages {
       name: _Paths.ORDER_DETAILS_ADMIN,
       page: () => const OrderDetailsAdminView(),
       binding: OrderDetailsAdminBinding(),
+    ),
+    // The admin menu shows the same page inside ROOT_ADMIN.
+    GetPage(
+      name: _Paths.POTENTIAL_DROPSHIPPERS_ADMIN,
+      page: () => Scaffold(
+        appBar: AppBar(title: const Text('Potential Dropshippers')),
+        body: const PotentialDropshippersView(),
+      ),
+      binding: PotentialDropshippersBinding(),
     ),
   ];
 }
