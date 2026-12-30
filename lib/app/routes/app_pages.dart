@@ -5,10 +5,15 @@ import '../modules/admin_panel/order_details_admin/binding/order_details_admin_b
 import '../modules/admin_panel/order_details_admin/view/order_details_admin_view.dart';
 import '../modules/admin_panel/potential_dropshippers_admin/binding/potential_dropshippers_binding.dart';
 import '../modules/admin_panel/potential_dropshippers_admin/view/potential_dropshippers_view.dart';
+import '../modules/forgot_password/binding/forgot_password_binding.dart';
+import '../modules/forgot_password/view/forgot_password_view.dart';
 import '../modules/login/binding/login_binding.dart';
 import '../modules/login/views/login_view.dart';
+import '../modules/register/binding/register_binding.dart';
+import '../modules/register/view/register_view.dart';
 import '../modules/root/views/root_view.dart';
 import '../modules/root/binding/root_binding.dart';
+import '../modules/root/binding/root_dropshipper_binding.dart';
 import '../modules/root/views/root_admin_view.dart';
 import '../modules/root/views/root_dropshipper_view.dart';
 import '../modules/root/views/root_supplier_view.dart';
@@ -30,8 +35,18 @@ class AppPages {
     ),
     GetPage(
       name: _Paths.LOGIN,
-      page: () => LoginView(),
+      page: () => const LoginView(),
       binding: LoginBinding(),
+    ),
+    GetPage(
+      name: _Paths.REGISTER,
+      page: () => const RegisterView(),
+      binding: RegisterBinding(),
+    ),
+    GetPage(
+      name: _Paths.FORGOT_PASSWORD,
+      page: () => const ForgotPasswordView(),
+      binding: ForgotPasswordBinding(),
     ),
     GetPage(
       name: _Paths.ROOT,
@@ -46,7 +61,7 @@ class AppPages {
     GetPage(
       name: _Paths.ROOT_DROPSHIPPER,
       page: () => const RootDropshipperView(),
-      binding: RootBinding(),
+      binding: RootDropshipperBinding(),
     ),
     GetPage(
       name: _Paths.ROOT_SUPPLIER,

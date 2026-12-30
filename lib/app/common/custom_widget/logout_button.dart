@@ -5,24 +5,29 @@ import '../../routes/app_pages.dart';
 import '../../services/auth_service.dart';
 
 /// Asks for confirmation, then clears the session and opens the login screen.
-Future<void> confirmLogout() async {
+/// [beforeLogout] runs after "Log out" is tapped, while the token still exists.
+Future<void> confirmLogout({VoidCallback? beforeLogout}) async {
   final confirmed = await Get.dialog<bool>(
-    AlertDialog(
-      title: Text('Log out?'.tr),
-      content: Text('You will need to sign in again.'.tr),
-      actions: [
-        TextButton(
-          onPressed: () => Get.back(result: false),
-          child: Text('Cancel'.tr),
-        ),
-        FilledButton(
-          onPressed: () => Get.back(result: true),
-          child: Text('Log out'.tr),
-        ),
-      ],
+    // Not Get.back: that closes an open message instead of the question.
+    Builder(
+      builder: (context) => AlertDialog(
+        title: Text('Log out?'.tr),
+        content: Text('You will need to sign in again.'.tr),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text('Cancel'.tr),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text('Log out'.tr),
+          ),
+        ],
+      ),
     ),
   );
   if (confirmed != true) return;
+  beforeLogout?.call();
   await logoutNow();
 }
 
@@ -66,10 +71,7 @@ class PanelPlaceholderScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        actions: const [LogoutIconButton()],
-      ),
+      appBar: AppBar(title: Text(title), actions: const [LogoutIconButton()]),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),

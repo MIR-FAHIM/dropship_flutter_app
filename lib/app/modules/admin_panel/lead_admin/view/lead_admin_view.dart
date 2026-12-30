@@ -6,6 +6,7 @@ import '../controller/lead_admin_controller.dart';
 import '../model/lead_admin_model.dart';
 import 'lead_admin_helpers.dart';
 import 'lead_admin_sheets.dart';
+import '../../dropshipper_admin/view/welcome_message_sheet.dart';
 import '../../wa_template_admin/view/wa_template_send_sheet.dart';
 
 /// Lead Manager — the elevated dark-mode version of `/admin-panel/leads/manage`.
@@ -1502,9 +1503,15 @@ class _LeadCard extends StatelessWidget {
     );
     if (ok != true) return;
     final error = await controller.activateAccount(lead);
-    showLeadSnack(
-      error ?? 'Account activated successfully',
-      error: error != null,
+    if (error != null) return showLeadSnack(error, error: true);
+    final user = lead.user;
+    await showWelcomeMessage(
+      userId: lead.userId ?? user!.id,
+      name: user?.name.isNotEmpty == true ? user!.name : lead.name,
+      phone: lead.phoneNormalized.isNotEmpty
+          ? lead.phoneNormalized
+          : lead.phone,
+      justActivated: true,
     );
   }
 }

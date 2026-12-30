@@ -9,7 +9,14 @@ import '../model/dropshipper_admin_model.dart';
 import '../model/dropshipper_page_admin_model.dart';
 import '../repository/dropshipper_admin_repository.dart';
 
-enum DropshipperAdminFilter { all, active, topSellers, hasBalance, banned }
+enum DropshipperAdminFilter {
+  all,
+  waiting,
+  active,
+  topSellers,
+  hasBalance,
+  banned,
+}
 
 class DropshipperAdminController extends GetxController {
   DropshipperAdminController({
@@ -40,6 +47,15 @@ class DropshipperAdminController extends GetxController {
   /// User id whose ban status is being changed.
   final banUpdatingId = RxnInt();
 
+  /// Server count of new accounts that wait for activation.
+  final waitingTotal = 0.obs;
+
+  /// Older pages are being read to find every waiting account.
+  final isFindingWaiting = false.obs;
+
+  /// Pages of 20 read at most while looking for waiting accounts.
+  static const _maxWaitingPages = 15;
+
   int _currentPage = 0;
   int _lastPage = 1;
   int total = 0;
@@ -52,6 +68,9 @@ class DropshipperAdminController extends GetxController {
   List<DropshipperAdminModel> get filteredDropshippers {
     Iterable<DropshipperAdminModel> result = dropshippers;
     switch (activeFilter.value) {
+      case DropshipperAdminFilter.waiting:
+        result = result.where((user) => user.isWaiting);
+        break;
       case DropshipperAdminFilter.active:
         result = result.where((user) => !user.banned);
         break;
@@ -62,7 +81,7 @@ class DropshipperAdminController extends GetxController {
         result = result.where((user) => user.balance > 0);
         break;
       case DropshipperAdminFilter.banned:
-        result = result.where((user) => user.banned);
+        result = result.where((user) => user.banned && !user.isWaiting);
         break;
       case DropshipperAdminFilter.all:
         break;
@@ -75,6 +94,8 @@ class DropshipperAdminController extends GetxController {
 
   String get filterLabel {
     switch (activeFilter.value) {
+      case DropshipperAdminFilter.waiting:
+        return 'New accounts'.tr;
       case DropshipperAdminFilter.active:
         return 'Active Partners'.tr;
       case DropshipperAdminFilter.topSellers:
@@ -90,6 +111,12 @@ class DropshipperAdminController extends GetxController {
 
   int countForFilter(DropshipperAdminFilter filter) {
     switch (filter) {
+      case DropshipperAdminFilter.waiting:
+        final loaded = _loadedWaiting;
+        // The server counts everyone, a search only what it found.
+        return _appliedSearch.isEmpty && waitingTotal.value > loaded
+            ? waitingTotal.value
+            : loaded;
       case DropshipperAdminFilter.active:
         return dropshippers.where((user) => !user.banned).length;
       case DropshipperAdminFilter.topSellers:
@@ -97,7 +124,9 @@ class DropshipperAdminController extends GetxController {
       case DropshipperAdminFilter.hasBalance:
         return dropshippers.where((user) => user.balance > 0).length;
       case DropshipperAdminFilter.banned:
-        return dropshippers.where((user) => user.banned).length;
+        return dropshippers
+            .where((user) => user.banned && !user.isWaiting)
+            .length;
       case DropshipperAdminFilter.all:
         return dropshippers.length;
     }
@@ -105,6 +134,50 @@ class DropshipperAdminController extends GetxController {
 
   void selectFilter(DropshipperAdminFilter filter) {
     activeFilter.value = filter;
+    unawaited(_findWaiting());
+  }
+
+  int get _loadedWaiting => dropshippers.where((user) => user.isWaiting).length;
+
+  /// The list has no "waiting" filter on the server, so older pages are read
+  /// until every waiting account is here.
+  Future<void> _findWaiting() async {
+    if (isFindingWaiting.value) return;
+    isFindingWaiting.value = true;
+    try {
+      while (activeFilter.value == DropshipperAdminFilter.waiting &&
+          _appliedSearch.isEmpty &&
+          !isLoading.value &&
+          !isLoadingMore.value &&
+          hasMore &&
+          _currentPage < _maxWaitingPages &&
+          _loadedWaiting < waitingTotal.value) {
+        final page = _currentPage;
+        await loadMore();
+        if (_currentPage == page) break;
+      }
+    } finally {
+      isFindingWaiting.value = false;
+    }
+  }
+
+  Future<void> _loadWaitingTotal(String token) async {
+    try {
+      final response = _responseMap(await _repository.getTodayTasks(token));
+      final data = response['data'];
+      final tasks = data is Map ? data['tasks'] : null;
+      if (tasks is! List) return;
+      var count = 0; // the server leaves out a row with nothing waiting
+      for (final task in tasks.whereType<Map>()) {
+        if (task['key'] == 'new_dropshippers') {
+          count = int.tryParse('${task['count']}') ?? 0;
+        }
+      }
+      waitingTotal.value = count;
+      await _findWaiting();
+    } catch (_) {
+      // Only the count is missing; the loaded accounts still show.
+    }
   }
 
   void clearSearch() {
@@ -147,6 +220,9 @@ class DropshipperAdminController extends GetxController {
             ).banned
           : !user.banned;
       final index = dropshippers.indexWhere((d) => d.id == user.id);
+      if (user.isWaiting && !banned && waitingTotal.value > 0) {
+        waitingTotal.value--;
+      }
       if (index != -1) {
         dropshippers[index] = dropshippers[index].copyWithBanned(banned);
       }
@@ -228,6 +304,7 @@ class DropshipperAdminController extends GetxController {
     } finally {
       if (generation == _requestGeneration) isLoading.value = false;
     }
+    if (generation == _requestGeneration) unawaited(_loadWaitingTotal(token));
   }
 
   Future<void> loadMore() async {

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
@@ -130,34 +129,59 @@ class AuthService extends GetxService {
 
   bool _handlingExpiry = false;
 
-  /// Called by the HTTP layer when the API rejects the stored token. Clears
-  /// the session and sends the user to login. Several requests failing at
-  /// once only trigger this one time; the guard resets on the next login.
-  Future<void> handleSessionExpired() async {
+  static const expiredNotice =
+      'আপনার লগইনের মেয়াদ শেষ হয়েছে। অনুগ্রহ করে আবার লগইন করুন।';
+  static const blockedNotice =
+      'আপনার অ্যাকাউন্ট নিষ্ক্রিয় বা ব্লক করা হয়েছে। '
+      'সাহায্যের জন্য সাপোর্টে যোগাযোগ করুন।';
+
+  String? _loginNotice;
+
+  /// Why the user was signed out. The login page shows it once.
+  String? takeLoginNotice() {
+    final notice = _loginNotice;
+    _loginNotice = null;
+    return notice;
+  }
+
+  /// The panel page that is open now, kept up to date by the panel.
+  String? panelPage;
+  ({int? userId, String page})? _returnTo;
+
+  /// The page that was open when the login expired, once, for the same user.
+  String? takeReturnPage() {
+    final target = _returnTo;
+    _returnTo = null;
+    return target != null && target.userId == currentUser.value.id
+        ? target.page
+        : null;
+  }
+
+  /// Called by the HTTP layer when the API rejects the stored token, or when
+  /// the account is [blocked]. Clears the session and sends the user to login.
+  /// Several requests failing at once only trigger this one time; the guard
+  /// resets on the next login.
+  Future<void> handleSessionExpired({bool blocked = false}) async {
     if (_handlingExpiry) return;
     _handlingExpiry = true;
+    _loginNotice = blocked ? blockedNotice : expiredNotice;
+    final page = panelPage;
+    _returnTo = blocked || page == null
+        ? null
+        : (userId: currentUser.value.id, page: page);
+    panelPage = null;
     try {
       await removeCurrentUser(true);
     } catch (_) {
       // Storage errors must not stop the redirect to login.
     }
     _goToLogin();
-    Future<void>.delayed(const Duration(milliseconds: 400), () {
-      try {
-        Get.closeCurrentSnackbar();
-        Get.snackbar(
-          'Session expired',
-          'Session expired, please log in again.',
-          snackPosition: SnackPosition.BOTTOM,
-          margin: const EdgeInsets.all(12),
-          duration: const Duration(seconds: 3),
-        );
-      } catch (_) {}
-    });
   }
 
   /// User-initiated logout from any panel.
   Future<void> signOut() async {
+    panelPage = null;
+    _returnTo = null;
     try {
       await removeCurrentUser(true);
     } catch (_) {}

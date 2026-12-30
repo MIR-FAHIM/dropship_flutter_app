@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../common/Color.dart';
 import '../controller/dropshipper_admin_controller.dart';
 import '../model/dropshipper_admin_model.dart';
+import 'welcome_message_sheet.dart';
 
 class DropshipperAdminView extends GetView<DropshipperAdminController> {
   const DropshipperAdminView({super.key});
@@ -323,6 +324,16 @@ class DropshipperAdminView extends GetView<DropshipperAdminController> {
             onTap: () => controller.selectFilter(DropshipperAdminFilter.all),
           ),
           _FilterPillTab(
+            label: 'New'.tr,
+            count: controller.countForFilter(DropshipperAdminFilter.waiting),
+            color: AppColors.golden,
+            icon: Icons.person_add_alt_1_rounded,
+            isSelected:
+                controller.activeFilter.value == DropshipperAdminFilter.waiting,
+            onTap: () =>
+                controller.selectFilter(DropshipperAdminFilter.waiting),
+          ),
+          _FilterPillTab(
             label: 'Active'.tr,
             count: controller.countForFilter(DropshipperAdminFilter.active),
             color: AppColors.greenTextColor,
@@ -368,6 +379,11 @@ class DropshipperAdminView extends GetView<DropshipperAdminController> {
   }
 
   Widget _buildEmptyState(bool isNoDataAtAll) {
+    final waiting =
+        controller.activeFilter.value == DropshipperAdminFilter.waiting;
+    if (waiting && controller.isFindingWaiting.value) {
+      return const Center(child: CircularProgressIndicator(strokeWidth: 2.2));
+    }
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
@@ -403,6 +419,8 @@ class DropshipperAdminView extends GetView<DropshipperAdminController> {
                       ? 'No Matching Dropshippers'.tr
                       : (isNoDataAtAll
                             ? 'No Dropshippers Found'.tr
+                            : waiting
+                            ? 'No new account is waiting'.tr
                             : 'No Dropshippers in this Category'.tr),
                   style: TextStyle(
                     color: AppColors.homeTextColor1,
@@ -730,7 +748,10 @@ class _DropshipperCard extends StatelessWidget {
               ? dropshipper.name
               : 'Dropshipper Store'.tr);
     final isBanned = dropshipper.banned;
-    final statusColor = isBanned
+    final isWaiting = dropshipper.isWaiting;
+    final statusColor = isWaiting
+        ? AppColors.golden
+        : isBanned
         ? AppColors.redTextColor
         : AppColors.greenTextColor;
 
@@ -802,7 +823,9 @@ class _DropshipperCard extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            isBanned
+                            isWaiting
+                                ? Icons.hourglass_top_rounded
+                                : isBanned
                                 ? Icons.cancel_rounded
                                 : Icons.check_circle_rounded,
                             size: 11,
@@ -810,7 +833,11 @@ class _DropshipperCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            isBanned ? 'Banned'.tr : 'Active'.tr,
+                            isWaiting
+                                ? 'New'.tr
+                                : isBanned
+                                ? 'Banned'.tr
+                                : 'Active'.tr,
                             style: TextStyle(
                               color: statusColor,
                               fontSize: 10.5,
@@ -912,18 +939,15 @@ class _DropshipperCard extends StatelessWidget {
                                 color: AppColors.homeTextColor3,
                               ),
                               const SizedBox(width: 4),
-                              Text(
-                                dropshipper.phone.isNotEmpty
-                                    ? dropshipper.phone
-                                    : 'No phone'.tr,
-                                style: TextStyle(
-                                  color: AppColors.homeTextColor3,
-                                  fontSize: 11.5,
-                                ),
-                              ),
-                              if (dropshipper.email.isNotEmpty) ...[
-                                Text(
-                                  ' · ${dropshipper.email}',
+                              Expanded(
+                                child: Text(
+                                  [
+                                    dropshipper.phone.isNotEmpty
+                                        ? dropshipper.phone
+                                        : 'No phone'.tr,
+                                    if (dropshipper.email.isNotEmpty)
+                                      dropshipper.email,
+                                  ].join(' · '),
                                   style: TextStyle(
                                     color: AppColors.homeTextColor3,
                                     fontSize: 11.5,
@@ -931,7 +955,7 @@ class _DropshipperCard extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                              ],
+                              ),
                             ],
                           ),
                         ],
@@ -990,64 +1014,44 @@ class _DropshipperCard extends StatelessWidget {
                       ),
                     ),
 
-                    const Spacer(),
+                    const SizedBox(width: 8),
 
                     // Balance Display
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          'Balance'.tr,
-                          style: TextStyle(
-                            color: AppColors.homeTextColor3,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        Text(
-                          _money(dropshipper.balance),
-                          style: TextStyle(
-                            color: dropshipper.balance < 0
-                                ? AppColors.redTextColor
-                                : dropshipper.balance > 0
-                                ? AppColors.greenTextColor
-                                : AppColors.homeTextColor2,
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        if (dropshipper.hasLedger)
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
                           Text(
-                            'Withdrawable ${_money(dropshipper.availableBalance)}'
-                            '${dropshipper.pendingReserved > 0 ? ' · Held ${_money(dropshipper.pendingReserved)}' : ''}',
+                            'Balance'.tr,
                             style: TextStyle(
                               color: AppColors.homeTextColor3,
                               fontSize: 10,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
-                      ],
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-
-                // Activity + joined date
-                Row(
-                  children: [
-                    _ClicksBadge(dropshipper: dropshipper),
-                    const Spacer(),
-                    Icon(
-                      Icons.calendar_today_rounded,
-                      size: 11,
-                      color: AppColors.homeTextColor3,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Joined ${_date(dropshipper.createdAt)}',
-                      style: TextStyle(
-                        color: AppColors.homeTextColor3,
-                        fontSize: 11,
+                          Text(
+                            _money(dropshipper.balance),
+                            style: TextStyle(
+                              color: dropshipper.balance < 0
+                                  ? AppColors.redTextColor
+                                  : dropshipper.balance > 0
+                                  ? AppColors.greenTextColor
+                                  : AppColors.homeTextColor2,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          if (dropshipper.hasLedger)
+                            Text(
+                              'Withdrawable ${_money(dropshipper.availableBalance)}'
+                              '${dropshipper.pendingReserved > 0 ? ' · Held ${_money(dropshipper.pendingReserved)}' : ''}',
+                              style: TextStyle(
+                                color: AppColors.homeTextColor3,
+                                fontSize: 10,
+                              ),
+                              textAlign: TextAlign.end,
+                            ),
+                        ],
                       ),
                     ),
                   ],
@@ -1055,28 +1059,71 @@ class _DropshipperCard extends StatelessWidget {
 
                 const SizedBox(height: 10),
 
-                // Actions: call, WhatsApp, status switch
-                Row(
-                  children: [
-                    if (dropshipper.phone.isNotEmpty)
-                      _CardAction(
-                        icon: Icons.phone_rounded,
-                        label: 'Call'.tr,
-                        color: AppColors.accentBlue,
-                        onTap: () => _callNumber(dropshipper.phone),
-                      ),
-                    if (_whatsAppUri(dropshipper.whatsappPhone) != null) ...[
-                      const SizedBox(width: 8),
-                      _CardAction(
-                        icon: Icons.chat_rounded,
-                        label: 'WhatsApp',
-                        color: const Color(0xFF25D366),
-                        onTap: () => _openWhatsApp(dropshipper.whatsappPhone),
+                // Activity + joined date; two lines on a narrow phone
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      _ClicksBadge(dropshipper: dropshipper),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.calendar_today_rounded,
+                            size: 11,
+                            color: AppColors.homeTextColor3,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Joined ${_date(dropshipper.createdAt)}',
+                            style: TextStyle(
+                              color: AppColors.homeTextColor3,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
-                    const Spacer(),
-                    _BanSwitch(dropshipper: dropshipper),
-                  ],
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                // Actions: call, WhatsApp, activate or status switch
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          if (dropshipper.phone.isNotEmpty)
+                            _CardAction(
+                              icon: Icons.phone_rounded,
+                              label: 'Call'.tr,
+                              color: AppColors.accentBlue,
+                              onTap: () => _callNumber(dropshipper.phone),
+                            ),
+                          if (_whatsAppUri(dropshipper.whatsappPhone) != null)
+                            _CardAction(
+                              icon: Icons.chat_rounded,
+                              label: 'WhatsApp',
+                              color: const Color(0xFF25D366),
+                              onTap: () =>
+                                  _openWhatsApp(dropshipper.whatsappPhone),
+                            ),
+                        ],
+                      ),
+                      _BanSwitch(dropshipper: dropshipper),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -1160,7 +1207,8 @@ class _ClicksBadge extends StatelessWidget {
   }
 }
 
-/// Ban / unban toggle, same as the web page's status switch.
+/// Ban / unban toggle, same as the web page's status switch. A new account
+/// gets an Activate button instead.
 class _BanSwitch extends StatelessWidget {
   const _BanSwitch({required this.dropshipper, this.expanded = false});
 
@@ -1180,6 +1228,32 @@ class _BanSwitch extends StatelessWidget {
           dropshipper;
       final banned = current.banned;
       final color = banned ? AppColors.redTextColor : AppColors.greenTextColor;
+      if (current.isWaiting) {
+        return FilledButton.icon(
+          onPressed: busy
+              ? null
+              : () => _confirmToggleBan(
+                  context,
+                  controller,
+                  current,
+                  inSheet: expanded,
+                ),
+          icon: busy
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.check_circle_rounded, size: 16),
+          label: Text('Activate'.tr),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.greenTextColor,
+            foregroundColor: AppColors.textColorBlack,
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+          ),
+        );
+      }
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1210,7 +1284,12 @@ class _BanSwitch extends StatelessWidget {
               inactiveTrackColor: AppColors.redTextColor.withValues(alpha: .25),
               onChanged: busy
                   ? null
-                  : (_) => _confirmToggleBan(context, controller, current),
+                  : (_) => _confirmToggleBan(
+                      context,
+                      controller,
+                      current,
+                      inSheet: expanded,
+                    ),
             ),
           ),
         ],
@@ -1219,11 +1298,45 @@ class _BanSwitch extends StatelessWidget {
   }
 }
 
+/// Sends the welcome message again; only for an active account.
+class _WelcomeAgainButton extends StatelessWidget {
+  const _WelcomeAgainButton({required this.dropshipper});
+
+  final DropshipperAdminModel dropshipper;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = Get.find<DropshipperAdminController>();
+    return Obx(() {
+      final current =
+          controller.dropshippers.firstWhereOrNull(
+            (d) => d.id == dropshipper.id,
+          ) ??
+          dropshipper;
+      if (current.banned) return const SizedBox.shrink();
+      return Align(
+        alignment: Alignment.centerRight,
+        child: TextButton.icon(
+          onPressed: () => showWelcomeMessage(
+            userId: current.id,
+            name: current.name,
+            phone: current.whatsappPhone,
+          ),
+          icon: const Icon(Icons.waving_hand_rounded, size: 16),
+          label: Text('Welcome message'.tr),
+          style: TextButton.styleFrom(foregroundColor: const Color(0xFF25D366)),
+        ),
+      );
+    });
+  }
+}
+
 Future<void> _confirmToggleBan(
   BuildContext context,
   DropshipperAdminController controller,
-  DropshipperAdminModel user,
-) async {
+  DropshipperAdminModel user, {
+  bool inSheet = false,
+}) async {
   final banning = !user.banned;
   final name = user.name.isNotEmpty ? user.name : '#${user.id}';
   final ok = await Get.dialog<bool>(
@@ -1236,7 +1349,9 @@ Future<void> _confirmToggleBan(
       content: Text(
         banning
             ? '$name will not be able to use their account until reactivated.'
-            : '$name will be able to log in and place orders again.',
+            : '$name will be able to log in and place orders. The system '
+                  'tells them by SMS, and then you can send the welcome '
+                  'message on WhatsApp.',
         style: TextStyle(color: AppColors.homeTextColor2),
       ),
       actions: [
@@ -1259,10 +1374,18 @@ Future<void> _confirmToggleBan(
   );
   if (ok != true) return;
   final error = await controller.toggleBan(user);
+  if (error == null && !banning) {
+    if (inSheet) Get.back<void>(); // the profile still shows the old status
+    // No snackbar here: it would take the sheet's first "close".
+    return showWelcomeMessage(
+      userId: user.id,
+      name: user.name,
+      phone: user.whatsappPhone,
+      justActivated: true,
+    );
+  }
   Get.rawSnackbar(
-    message:
-        error ??
-        (banning ? '"$name" has been banned' : '"$name" has been activated'),
+    message: error ?? '"$name" has been banned',
     backgroundColor: error == null
         ? const Color(0xFF142030)
         : AppColors.redTextColor.withValues(alpha: .9),
@@ -1280,7 +1403,10 @@ void _showDropshipperDetailsSheet(
   DropshipperAdminModel dropshipper,
 ) {
   final isBanned = dropshipper.banned;
-  final statusColor = isBanned
+  final isWaiting = dropshipper.isWaiting;
+  final statusColor = isWaiting
+      ? AppColors.golden
+      : isBanned
       ? AppColors.redTextColor
       : AppColors.greenTextColor;
   final businessTitle = dropshipper.businessName.isNotEmpty
@@ -1379,7 +1505,9 @@ void _showDropshipperDetailsSheet(
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
-                        isBanned
+                        isWaiting
+                            ? Icons.hourglass_top_rounded
+                            : isBanned
                             ? Icons.block_rounded
                             : Icons.verified_user_rounded,
                         color: statusColor,
@@ -1392,7 +1520,9 @@ void _showDropshipperDetailsSheet(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            isBanned
+                            isWaiting
+                                ? 'New account, waiting for activation'.tr
+                                : isBanned
                                 ? 'Account Restricted / Banned'.tr
                                 : 'Active Dropship Partner'.tr,
                             style: TextStyle(
@@ -1461,6 +1591,7 @@ void _showDropshipperDetailsSheet(
                   ],
                 ),
               ),
+              _WelcomeAgainButton(dropshipper: dropshipper),
 
               const SizedBox(height: 16),
 
@@ -1905,13 +2036,15 @@ class _SectionTitle extends StatelessWidget {
       children: [
         Icon(icon, size: 14, color: AppColors.greenTextColor),
         const SizedBox(width: 6),
-        Text(
-          title,
-          style: TextStyle(
-            color: AppColors.homeTextColor2,
-            fontSize: 12.5,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 0.3,
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              color: AppColors.homeTextColor2,
+              fontSize: 12.5,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.3,
+            ),
           ),
         ),
       ],
@@ -2252,7 +2385,11 @@ Email: ${dropshipper.email}
 Address: ${dropshipper.address}
 Wallet Balance: ${_money(dropshipper.balance)}
 Total Orders: ${dropshipper.totalOrderCount}
-Status: ${dropshipper.banned ? 'Banned' : 'Active'}
+Status: ${dropshipper.isWaiting
+          ? 'New'
+          : dropshipper.banned
+          ? 'Banned'
+          : 'Active'}
 Joined: ${_date(dropshipper.createdAt)}
 ''';
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_links/app_links.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,8 @@ import 'app/routes/app_pages.dart';
 import 'app/services/auth_service.dart';
 import 'app/services/firebase_messaging_service.dart';
 import 'app/services/location_service.dart';
+import 'app/services/outside_link_service.dart';
+import 'app/services/session_service.dart';
 import 'app/services/settings_service.dart';
 import 'app/services/translation_service.dart';
 
@@ -57,6 +60,13 @@ Future<void> main() async {
   await Get.putAsync<AuthService>(() async => AuthService().init());
   APIManager.sessionExpiredHandler = () =>
       Get.find<AuthService>().handleSessionExpired();
+  APIManager.blockedAccountHandler = () =>
+      Get.find<AuthService>().handleSessionExpired(blocked: true);
+  Get.put<OutsideLinkService>(
+    OutsideLinkService(links: AppLinks().uriLinkStream),
+    permanent: true,
+  );
+  Get.put<SessionService>(SessionService(), permanent: true);
   Get.put<AppUpdateService>(AppUpdateService(), permanent: true);
   runApp(const MyApp());
   unawaited(_initializePlatformServices());

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../../common/Color.dart';
 import '../../../common/ui.dart';
 import '../controller/splash_controller.dart';
 
@@ -13,15 +12,17 @@ class SplashscreenView extends GetView<SplashscreenController> {
     // Resolve the route's lazy controller so it can schedule navigation.
     controller;
     return Scaffold(
-      backgroundColor: AppColors.backgroundColor,
+      // Always dark, like Android's own splash (splash_background).
+      backgroundColor: const Color(0xFF090D13),
       body: Stack(
         fit: StackFit.expand,
         children: [
           Center(
-            child: Icon(
-              Icons.local_shipping_outlined,
-              size: 100,
-              color: AppColors.primaryColor,
+            // The same size as Android's own splash, so the logo stays still.
+            child: Image.asset(
+              'assets/images/resellerbrain_logo.png',
+              width: 160,
+              semanticLabel: 'ResellerBrain',
             ),
           ),
           Positioned(

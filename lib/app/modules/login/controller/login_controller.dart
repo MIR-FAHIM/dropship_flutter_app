@@ -1,325 +1,180 @@
-import 'package:dropship_flutter_app/app/common/ui.dart';
-import 'package:dropship_flutter_app/app/modules/login/repositories/login_repositories.dart';
-import 'package:dropship_flutter_app/app/modules/login/models/login_response.dart';
-import 'package:dropship_flutter_app/app/routes/app_pages.dart';
-import 'package:dropship_flutter_app/app/services/auth_service.dart';
-import 'package:dropship_flutter_app/app/services/location_service.dart';
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
-import 'package:permission_handler/permission_handler.dart';
+import '../../../routes/app_pages.dart';
+import '../../../services/auth_service.dart';
+import '../../../services/firebase_messaging_service.dart';
+import '../models/login_identifier.dart';
+import '../models/login_response.dart';
+import '../repositories/login_repositories.dart';
+import '../views/widgets/account_activation_sheet.dart';
 
-import '../../../common/Color.dart';
-
+/// Same rules as the website's login page. All account types sign in here.
 class LoginController extends GetxController {
   LoginController(this._repository);
 
   final LoginRepositories _repository;
   final _storage = GetStorage();
+
   final identifierController = TextEditingController();
   final passwordController = TextEditingController();
-  final identifierFocusNode = FocusNode();
-  final passwordFocusNode = FocusNode();
-  final packageInfo = PackageInfo.fromPlatform();
-  final mobileNumber = ''.obs;
-  final imeiNumber = ''.obs;
-  final phoneName = ''.obs;
-  final phoneModel = ''.obs;
-
-  final password = ''.obs;
-  final deviceToken = ''.obs;
-  LoginResponse? loginResponse;
 
   final hidePassword = true.obs;
-  final loginTime = DateTime.now().obs;
-  bool rememberMe = true;
-  bool isIdentifierFocused = false;
-  bool isPasswordFocused = false;
-  bool isSupported = true;
-  late GlobalKey<FormState> loginFormKey;
+  final rememberMe = true.obs;
+  final agreedToPolicy = false.obs;
+  final loading = false.obs;
+  final formError = ''.obs;
+
+  /// Why the user was signed out, shown once.
+  final authNotice = ''.obs;
+
+  /// Good news from the page before, e.g. "Password reset successfully".
+  final successNotice = ''.obs;
+  final deviceToken = ''.obs;
+
+  static const _rememberKey = 'remember_me';
+  static const _identifierKey = 'saved_identifier';
+  static const _policyKey = 'agreed_policy';
+
+  /// Arguments: `{'email': …, 'notice': …}`, both optional.
   @override
   void onInit() {
-    final argument = Get.arguments;
-    final routeIdentifier = argument is String ? argument : '';
-    rememberMe = _storage.read<bool>('remember_me') ?? true;
-    final savedIdentifier = _storage.read<String>('saved_identifier') ?? '';
-    final initialIdentifier = routeIdentifier.isNotEmpty
-        ? routeIdentifier
-        : (rememberMe ? savedIdentifier : '');
-    identifierController.text = initialIdentifier;
-    passwordController.text = password.value;
-    mobileNumber.value = initialIdentifier;
-    loginFormKey = GlobalKey<FormState>();
-    identifierController.addListener(() {
-      mobileNumber.value = identifierController.text.trim();
-      update();
-    });
-    passwordController.addListener(() {
-      password.value = passwordController.text;
-    });
-    identifierFocusNode.addListener(() {
-      isIdentifierFocused = identifierFocusNode.hasFocus;
-      update();
-    });
-    passwordFocusNode.addListener(() {
-      isPasswordFocused = passwordFocusNode.hasFocus;
-      update();
-    });
-    if (Get.isRegistered<LocationService>()) {
-      imeiNumber.value = Get.find<LocationService>().imei.value;
-    }
-    getDeviceToken();
-    askingPhonePermission();
     super.onInit();
+    rememberMe.value = _storage.read<bool>(_rememberKey) ?? true;
+    agreedToPolicy.value = _storage.read<bool>(_policyKey) ?? false;
+
+    final arguments = Get.arguments;
+    final email = arguments is Map ? arguments['email']?.toString() ?? '' : '';
+    identifierController.text = email.isNotEmpty
+        ? email
+        : rememberMe.value
+        ? _storage.read<String>(_identifierKey) ?? ''
+        : '';
+    if (arguments is Map) {
+      successNotice.value = arguments['notice']?.toString() ?? '';
+    }
+    authNotice.value = Get.find<AuthService>().takeLoginNotice() ?? '';
+    unawaited(getDeviceToken());
   }
 
   @override
   void onClose() {
     identifierController.dispose();
     passwordController.dispose();
-    identifierFocusNode.dispose();
-    passwordFocusNode.dispose();
     super.onClose();
   }
 
-  void toggleRememberMe() {
-    rememberMe = !rememberMe;
-    update();
-  }
+  void clearError() => formError.value = '';
 
-  Future<void> handleLogin() async {
-    if (rememberMe) {
-      await _storage.write('remember_me', true);
-      await _storage.write(
-        'saved_identifier',
-        identifierController.text.trim(),
+  /// Back to the login page from register or forgot password.
+  static void reopen({required String email, String notice = ''}) {
+    if (!Get.isRegistered<LoginController>()) {
+      Get.offAllNamed(
+        Routes.LOGIN,
+        arguments: {'email': email, 'notice': notice},
       );
-    } else {
-      await _storage.write('remember_me', false);
-      await _storage.remove('saved_identifier');
+      return;
     }
-    await login();
+    final login = Get.find<LoginController>()
+      ..clearError()
+      ..successNotice.value = notice
+      ..authNotice.value = '';
+    if (email.isNotEmpty) login.identifierController.text = email;
+    login.passwordController.clear();
+    Get.until((route) => route.settings.name == Routes.LOGIN || route.isFirst);
   }
 
-  void showHelpModal() {
-    Get.bottomSheet(
-      Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: const Color(0xFF101725),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 42,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.homeTextColor3.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryColor.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      CupertinoIcons.question_circle_fill,
-                      color: AppColors.primaryColor,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Account Recovery'.tr,
-                          style: TextStyle(
-                            color: AppColors.homeTextColor1,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(
-                          'Need help accessing your account?'.tr,
-                          style: TextStyle(
-                            color: AppColors.homeTextColor3,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'If you forgot your password or need your login credentials reset, please contact your Dropship operations manager or system administrator.'
-                    .tr,
-                style: TextStyle(
-                  color: AppColors.homeTextColor2,
-                  fontSize: 14,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: Get.back,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryColor,
-                    foregroundColor: AppColors.textColorBlack,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  child: Text(
-                    'Got It'.tr,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      isScrollControlled: true,
+  void openForgotPassword() {
+    final typed = identifierController.text.trim();
+    Get.toNamed(
+      Routes.FORGOT_PASSWORD,
+      arguments: {'email': typed.contains('@') ? typed : ''},
     );
   }
 
-  Future<String> askingPhonePermission() async {
-    final PermissionStatus permissionStatus = await _getPhonePermission();
-    return permissionStatus.name;
-  }
-
-  Future<PermissionStatus> _getPhonePermission() async {
-    final PermissionStatus permission = await Permission.phone.status;
-
-    if (permission != PermissionStatus.granted &&
-        permission == PermissionStatus.denied) {
-      final Map<Permission, PermissionStatus> permissionStatus = await [
-        Permission.phone,
-      ].request();
-      return permissionStatus[Permission.phone] ?? PermissionStatus.restricted;
-    } else {
-      final Map<Permission, PermissionStatus> permissionStatus = await [
-        Permission.phone,
-      ].request();
-      getDeviceInfo();
-
-      return permissionStatus[Permission.phone] ?? PermissionStatus.restricted;
-    }
-  }
-
-  getDeviceInfo() async {
-    try {} on PlatformException {
-      debugPrint('Failed to get platform version.');
-    }
-  }
-
-  // getSimNumber()async{
-  //  bool isPermissionGranted = await MobileNumber.hasPhonePermission;
-  //  if (isPermissionGranted) {
-  //    final List<SimCard>? simCards = await MobileNumber.getSimCards;
-  //    print("numbe are ${simCards!.first.number}");
-  //    return simCards;
-  //  } else {
-  //    //Request Phone Permission
-  //  }
-  // }
-  // void printSimCardsData() async {
-  //   print("phone info is start");
-  //   try {
-  //
-  //     final List<SimDataModel> simData = await _simData.getSimData();
-  //     print("sim data info is ${simData.first.countryCode}");
-  //     print("sim data info is ${simData.first.phoneNumber}");
-  //   } on PlatformException catch (e) {
-  //     debugPrint("error! code: ${e.code} - message: ${e.message}");
-  //   }
-  // }
   Future<String> getDeviceToken() async {
-    debugPrint('firebase token 5435435');
-    if (Firebase.apps.isEmpty) {
-      deviceToken.value = '';
-      return '';
-    }
+    if (Firebase.apps.isEmpty) return deviceToken.value = '';
     try {
-      deviceToken.value = await FirebaseMessaging.instance.getToken() ?? '';
-      debugPrint('firebase token is 4753987489: ${deviceToken.value}');
-      return deviceToken.value;
-    } on FirebaseException catch (error) {
-      debugPrint('Could not get a messaging token: ${error.code}');
-      deviceToken.value = '';
-      return '';
+      final token = await FireBaseMessagingService.token().timeout(
+        const Duration(seconds: 6),
+      );
+      return deviceToken.value = token ?? '';
     } catch (error) {
-      debugPrint('Could not get a messaging token: $error');
-      deviceToken.value = '';
-      return '';
+      // Login works without it; only push messages are missing.
+      debugPrint('Could not get a messaging token: ${error.runtimeType}');
+      return deviceToken.value = '';
     }
   }
 
   Future<void> login() async {
-    final form = loginFormKey.currentState;
-    if (form == null || !form.validate()) return;
-    form.save();
+    if (loading.value || !agreedToPolicy.value) return;
+    clearError();
 
-    Ui.customLoaderDialog();
-    try {
-      final fcmToken = await getDeviceToken();
-      final response = await _repository.userLogin(
-        mobileNumber.value,
-        password.value,
-        deviceToken: fcmToken,
-      );
-      if (response is! Map) {
-        throw const FormatException('Unexpected login response');
-      }
-      loginResponse = LoginResponse.fromJson(
-        Map<String, dynamic>.from(response),
-      );
-      update();
-
-      final session = loginResponse!.session;
-      if (session == null) throw StateError(loginResponse!.message);
-
-      final auth = Get.find<AuthService>();
-      await auth.setUser(session);
-      await auth.setFirstLoggedOrNot();
-    } catch (error) {
-      if (Get.isDialogOpen == true) Get.back();
-      Get.showSnackbar(
-        Ui.ErrorSnackBar(
-          message: error is StateError ? error.message : error.toString(),
-          title: 'Error'.tr,
-        ),
-      );
+    final typed = identifierController.text.trim();
+    final password = passwordController.text;
+    final identifier = LoginIdentifier.parse(typed);
+    if (identifier == null) {
+      formError.value = 'সঠিক ইমেইল অথবা মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।';
+      return;
+    }
+    if (password.isEmpty) {
+      formError.value = 'আপনার পাসওয়ার্ড দিন।';
       return;
     }
 
-    if (Get.isDialogOpen == true) Get.back();
-    final userType = Get.find<AuthService>().currentUser.value.userType;
-    Get.offAllNamed(Routes.forUserType(userType));
+    loading.value = true;
+    try {
+      final reply = await _repository.userLogin(
+        identifier,
+        password,
+        deviceToken: await getDeviceToken(),
+      );
+      if (isClosed) return;
+
+      final session = LoginResponse.fromJson(reply.body).session;
+      if (reply.ok && session != null) {
+        await _rememberLogin(typed);
+        final auth = Get.find<AuthService>();
+        await auth.setUser(session);
+        await auth.setFirstLoggedOrNot();
+        Get.offAllNamed(Routes.forUserType(session.userType));
+      } else if (needsActivation(reply.message)) {
+        showAccountActivationSheet(
+          message: reply.message,
+          identifier: identifier.value,
+        );
+      } else if (reply.status == 401) {
+        formError.value =
+            'ইমেইল/মোবাইল নম্বর অথবা পাসওয়ার্ড ভুল হয়েছে। আবার চেষ্টা করুন।';
+      } else {
+        formError.value = reply.problem('লগইন ব্যর্থ হয়েছে!');
+      }
+    } finally {
+      if (!isClosed) loading.value = false;
+    }
+  }
+
+  static bool needsActivation(String message) {
+    final text = message.toLowerCase();
+    return text.contains('activate your account') ||
+        text.contains('activate account') ||
+        text.contains('account activation') ||
+        text.contains('need to activate');
+  }
+
+  /// The password itself is never stored; the phone's password manager may.
+  Future<void> _rememberLogin(String typed) async {
+    await _storage.write(_rememberKey, rememberMe.value);
+    if (rememberMe.value) {
+      await _storage.write(_identifierKey, typed);
+      await _storage.write(_policyKey, true);
+    } else {
+      await _storage.remove(_identifierKey);
+      await _storage.remove(_policyKey);
+    }
   }
 }

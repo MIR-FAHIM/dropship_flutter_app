@@ -1,20 +1,27 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:get/get.dart' hide Response;
 import 'package:http/http.dart' as http;
 
+import '../services/auth_service.dart';
 import 'custom_exceptions.dart';
 
 class APIManager {
-  APIManager({Future<void> Function()? onInvalidToken})
-    : _onInvalidToken = onInvalidToken;
-
-  final Future<void> Function()? _onInvalidToken;
-
   /// App-wide hook run when an authenticated request is rejected because the
   /// token is invalid or expired. Set once in `main.dart`; the handler itself
   /// makes sure it only acts once when several requests fail together.
   static Future<void> Function()? sessionExpiredHandler;
+
+  /// Same, for an account that an admin has blocked.
+  static Future<void> Function()? blockedAccountHandler;
+
+  static bool isBlockedAccount(int status, dynamic data) =>
+      status == 403 &&
+      data is Map &&
+      '${data['message']}'.toLowerCase().contains(
+        'your account is deactivated or banned',
+      );
 
   static const _invalidTokenMessages = {
     'unauthenticated',
@@ -28,6 +35,40 @@ class APIManager {
     'api token missing',
     'not authenticated',
   };
+
+  /// Signs the user out when the API says that [token] is dead or that its
+  /// account is blocked. True when it said so. An answer to an older login never
+  /// closes the one that is open now.
+  static Future<bool> endDeadSession(http.Response response, String token) {
+    dynamic body;
+    try {
+      body = jsonDecode(response.body);
+    } catch (_) {
+      // Not JSON: the status code alone decides.
+    }
+    return endDeadSessionFor(response.statusCode, body, token);
+  }
+
+  static Future<bool> endDeadSessionFor(
+    int status,
+    dynamic body,
+    String token,
+  ) async {
+    final blocked = isBlockedAccount(status, body);
+    if (!blocked && status != 401 && !isInvalidTokenBody(body)) return false;
+    if (_isCurrent(token)) {
+      try {
+        await (blocked ? blockedAccountHandler : sessionExpiredHandler)?.call();
+      } catch (_) {
+        // Logging out must never turn a failed request into a crash.
+      }
+    }
+    return true;
+  }
+
+  static bool _isCurrent(String token) =>
+      !Get.isRegistered<AuthService>() ||
+      Get.find<AuthService>().currentUser.value.token == token;
 
   /// True when [data] is an API body whose message says the token is bad.
   static bool isInvalidTokenBody(dynamic data) {
@@ -161,49 +202,31 @@ class APIManager {
 
     // Only requests that carried a token can mean "your session is dead";
     // a 401 from the login endpoint is just a wrong password.
-    final authenticated = _hasBearerToken(headers);
-    if (authenticated && response.statusCode == 401) {
-      await _expireSession();
+    final token = _bearerToken(headers);
+    if (token != null && await endDeadSession(response, token)) {
       throw SessionExpiredException();
-    }
-    if (authenticated && response.statusCode != 200) {
-      // Some endpoints report a dead token with another status code.
-      dynamic body;
-      try {
-        body = jsonDecode(response.body);
-      } catch (_) {}
-      if (isInvalidTokenBody(body)) {
-        await _expireSession();
-        throw SessionExpiredException();
-      }
     }
 
     final data = _response(response);
-    if ((authenticated || checkInvalidToken) && isInvalidTokenBody(data)) {
-      await _expireSession();
+    if (token == null && checkInvalidToken && isInvalidTokenBody(data)) {
+      try {
+        await sessionExpiredHandler?.call();
+      } catch (_) {}
       throw SessionExpiredException();
     }
     return data;
   }
 
-  Future<void> _expireSession() async {
-    try {
-      await (_onInvalidToken ?? sessionExpiredHandler)?.call();
-    } catch (_) {
-      // Logging out must never turn a failed request into a crash.
-    }
-  }
-
-  static bool _hasBearerToken(Map<String, String>? headers) {
-    if (headers == null) return false;
+  static String? _bearerToken(Map<String, String>? headers) {
+    if (headers == null) return null;
     for (final entry in headers.entries) {
       if (entry.key.toLowerCase() != 'authorization') continue;
       final value = entry.value.trim();
-      if (!value.toLowerCase().startsWith('bearer ')) return false;
+      if (!value.toLowerCase().startsWith('bearer ')) return null;
       final token = value.substring(7).trim();
-      return token.isNotEmpty && token != 'null';
+      return token.isEmpty || token == 'null' ? null : token;
     }
-    return false;
+    return null;
   }
 
   dynamic _response(http.Response response) {

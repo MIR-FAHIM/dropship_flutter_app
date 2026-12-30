@@ -1,22 +1,25 @@
-import '../../../api_providers/api_manager.dart';
-import '../../../api_providers/api_url.dart';
+import '../../../api_providers/json_api.dart';
+import '../models/login_identifier.dart';
 
 class LoginRepositories {
-  LoginRepositories(this._manager);
+  const LoginRepositories([this._api = const JsonApi()]);
 
-  final APIManager _manager;
+  final JsonApi _api;
 
-  Future<dynamic> userLogin(
-    String identifier,
-    String pass, {
+  Future<ApiReply> userLogin(
+    LoginIdentifier identifier,
+    String password, {
     required String deviceToken,
-  }) async {
-    final trimmedIdentifier = identifier.trim();
-    final credentialKey = trimmedIdentifier.contains('@') ? 'email' : 'phone';
-    return _manager.postJson(ApiClient.login, {
-      credentialKey: trimmedIdentifier,
-      'password': pass,
+  }) => _api.send(
+    'POST',
+    'auth/login',
+    auth: false,
+    body: {
+      identifier.key: identifier.value,
+      // Only matters when several accounts share this phone number.
+      if (identifier.key == 'phone') 'account_type': 'dropshipper',
+      'password': password,
       'device_token': deviceToken,
-    });
-  }
+    },
+  );
 }

@@ -49,6 +49,9 @@ class SupportTicketAdminRepository {
     } on http.ClientException catch (error) {
       throw FetchDataException(error.message);
     }
+    if (await APIManager.endDeadSession(response, token)) {
+      throw SessionExpiredException();
+    }
     try {
       final decoded = jsonDecode(response.body);
       if (decoded is Map) return Map<String, dynamic>.from(decoded);

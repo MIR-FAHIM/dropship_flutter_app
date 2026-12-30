@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../common/Color.dart';
 import '../model/app_update_model.dart';
@@ -12,10 +11,14 @@ class AppUpdateDialog extends StatelessWidget {
     super.key,
     required this.update,
     required this.currentVersion,
+    required this.onUpdate,
   });
 
   final AppUpdateModel update;
   final String currentVersion;
+
+  /// False when the store could not be opened.
+  final Future<bool> Function() onUpdate;
 
   @override
   Widget build(BuildContext context) {
@@ -86,26 +89,14 @@ class AppUpdateDialog extends StatelessWidget {
               onPressed: () => Get.back(result: true),
               child: const Text('Later'),
             ),
-          FilledButton(
-            onPressed: _openStore,
-            child: const Text('Update'),
-          ),
+          FilledButton(onPressed: _update, child: const Text('Update')),
         ],
       ),
     );
   }
 
-  Future<void> _openStore() async {
-    final uri = Uri.tryParse(update.storeUrl);
-    var opened = false;
-    if (uri != null) {
-      try {
-        opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } catch (_) {
-        opened = false;
-      }
-    }
-    if (!opened) {
+  Future<void> _update() async {
+    if (!await onUpdate()) {
       Get.snackbar('Could not open the store', update.storeUrl);
       return;
     }

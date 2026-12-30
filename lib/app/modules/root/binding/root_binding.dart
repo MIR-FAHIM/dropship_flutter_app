@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import '../../admin_panel/activity_report_admin/binding/activity_report_binding.dart';
 import '../../admin_panel/app_version_admin/binding/app_version_admin_binding.dart';
 import '../../admin_panel/home_admin/binding/home_admin_binding.dart';
 import '../../admin_panel/lead_admin/binding/lead_admin_binding.dart';
@@ -26,5 +27,6 @@ class RootBinding extends Bindings {
     SupportTicketAdminBinding().dependencies();
     LoginHelpBinding().dependencies();
     WaTemplateAdminBinding().dependencies();
+    ActivityReportBinding().dependencies();
   }
 }

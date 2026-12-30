@@ -123,8 +123,7 @@ class PotentialDropshippersRepository {
     } on http.ClientException catch (error) {
       throw FetchDataException(error.message);
     }
-    if (response.statusCode == 401) {
-      await APIManager.sessionExpiredHandler?.call();
+    if (await APIManager.endDeadSession(response, token)) {
       throw SessionExpiredException();
     }
     try {

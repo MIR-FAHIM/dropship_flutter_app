@@ -22,8 +22,7 @@ class AppUpdateModel {
       _ => AppUpdateType.none,
     };
     final storeUrl = data['store_url']?.toString() ?? '';
-    // Without a link there is nothing to send the user to.
-    if (type == AppUpdateType.none || storeUrl.isEmpty) return none;
+    if (type == AppUpdateType.none) return none;
     final build = data['latest_build'];
     return AppUpdateModel(
       type: type,
@@ -41,6 +40,18 @@ class AppUpdateModel {
   final String title;
   final String releaseNotes;
   final String storeUrl;
+
+  /// Uses [fallback] when the admin gave no link.
+  AppUpdateModel withStoreUrl(String fallback) => storeUrl.isNotEmpty
+      ? this
+      : AppUpdateModel(
+          type: type,
+          latestVersion: latestVersion,
+          latestBuild: latestBuild,
+          title: title,
+          releaseNotes: releaseNotes,
+          storeUrl: fallback,
+        );
 
   bool get isForce => type == AppUpdateType.force;
 }

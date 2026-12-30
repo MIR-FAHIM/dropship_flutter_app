@@ -26,6 +26,7 @@ class DropshipperAdminModel {
     this.whatsapp = '',
     this.leadId,
     this.leadStatus = '',
+    this.awaitingApproval = false,
   });
 
   /// `balance` is the ledger object
@@ -50,6 +51,7 @@ class DropshipperAdminModel {
       whatsapp: (json['whatsapp'] ?? json['mobile'])?.toString() ?? '',
       leadId: _nullableInt(json['lead_id']),
       leadStatus: json['lead_status']?.toString() ?? '',
+      awaitingApproval: _bool(json['awaiting_approval']),
       balance: net,
       id: _int(json['id']),
       name: json['name']?.toString() ?? '',
@@ -98,6 +100,12 @@ class DropshipperAdminModel {
   final int? leadId;
   final String leadStatus;
 
+  /// Registered and never reviewed by an admin yet.
+  final bool awaitingApproval;
+
+  /// A new account that cannot sign in until an admin activates it.
+  bool get isWaiting => banned && awaitingApproval;
+
   /// Phone to use for WhatsApp, same order as the web page.
   String get whatsappPhone => phone.isNotEmpty ? phone : whatsapp;
 
@@ -129,6 +137,8 @@ class DropshipperAdminModel {
     whatsapp: whatsapp,
     leadId: leadId,
     leadStatus: leadStatus,
+    // The server also ends the waiting once an account is activated.
+    awaitingApproval: value && awaitingApproval,
   );
 }
 

@@ -34,6 +34,13 @@ class DropshipperAdminRepository {
     return _manager.getWithHeader(uri.toString(), _headers(token));
   }
 
+  /// GET api/reports/today-tasks — the dashboard's open tasks; the row
+  /// `new_dropshippers` counts the accounts that wait for activation.
+  Future<dynamic> getTodayTasks(String token) => _manager.getWithHeader(
+    '${ApiClient.baseUrl}api/reports/today-tasks',
+    _headers(token),
+  );
+
   /// PATCH api/users/ban/{id} or api/users/unban/{id}, as the web page does.
   /// Failures (403 for missing `accounts` permission, 404) carry a JSON body
   /// that [APIManager] would discard, so the body is decoded here.
@@ -53,6 +60,9 @@ class DropshipperAdminRepository {
       throw FetchDataException('No Internet connection');
     } on http.ClientException catch (error) {
       throw FetchDataException(error.message);
+    }
+    if (await APIManager.endDeadSession(response, token)) {
+      throw SessionExpiredException();
     }
     try {
       final decoded = jsonDecode(response.body);

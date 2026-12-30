@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../../../../api_providers/api_manager.dart';
 import '../../../../api_providers/api_url.dart';
 import '../../../../api_providers/custom_exceptions.dart';
 
@@ -87,6 +88,9 @@ class WaTemplateRepository {
       throw FetchDataException('No Internet connection');
     } on http.ClientException catch (error) {
       throw FetchDataException(error.message);
+    }
+    if (await APIManager.endDeadSession(response, token)) {
+      throw SessionExpiredException();
     }
     try {
       final decoded = jsonDecode(response.body);

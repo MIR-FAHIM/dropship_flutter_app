@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../../../common/Color.dart';
 import '../../../common/custom_widget/logout_button.dart';
+import '../../admin_panel/activity_report_admin/view/activity_report_view.dart';
 import '../../admin_panel/app_version_admin/view/app_version_admin_view.dart';
 import '../../admin_panel/dropshipper_admin/view/dropshipper_admin_view.dart';
 import '../../admin_panel/home_admin/view/home_admin_view.dart';
@@ -120,6 +121,8 @@ class RootAdminView extends GetView<RootController> {
             ? const EcommerceLeadAdminView()
             : drawerPage == _potentialPage
             ? const PotentialDropshippersView()
+            : drawerPage == _activityReportPage
+            ? const ActivityReportView()
             : drawerPage == _waTemplatesPage
             ? const WaTemplateAdminView()
             : drawerPage == 'Support Ticket'
@@ -225,6 +228,24 @@ class _AdminDrawer extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     _FinancialSuiteGroup(controller: controller),
+
+                    const SizedBox(height: 20),
+
+                    // Reports (web: Reports and Analytics)
+                    _SectionTitle(
+                      title: 'REPORTS & ANALYTICS'.tr,
+                      badge: 'LIVE'.tr,
+                      badgeColor: AppColors.accentBlue,
+                    ),
+                    const SizedBox(height: 8),
+                    _SmartDrawerTile(
+                      label: _activityReportPage,
+                      subtitle: 'Who did what, by day, week, month'.tr,
+                      icon: Icons.insights_rounded,
+                      accentColor: AppColors.accentBlue,
+                      tag: 'REPORT'.tr,
+                      controller: controller,
+                    ),
 
                     const SizedBox(height: 20),
 
@@ -1369,6 +1390,7 @@ IconData _drawerIcon(String label) {
     _ecommerceLeadsPage => Icons.public_rounded,
     _waTemplatesPage => Icons.chat_rounded,
     _potentialPage => Icons.trending_up_rounded,
+    _activityReportPage => Icons.insights_rounded,
     _ => Icons.widgets_outlined,
   };
 }
@@ -1378,6 +1400,7 @@ const _leadManagerPage = 'Lead Manager';
 const _ecommerceLeadsPage = 'Ecommerce Leads';
 const _waTemplatesPage = 'WhatsApp Templates';
 const _potentialPage = 'Potential Dropshippers';
+const _activityReportPage = 'Activity Report';
 
 Color _drawerAccentColor(String label) {
   return switch (label) {
@@ -1388,6 +1411,7 @@ Color _drawerAccentColor(String label) {
     'Teammate' => AppColors.accentBlue,
     _waTemplatesPage => AppColors.greenTextColor,
     _potentialPage => AppColors.greenTextColor,
+    _activityReportPage => AppColors.accentBlue,
     _ => AppColors.primaryColor,
   };
 }
