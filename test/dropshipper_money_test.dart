@@ -236,9 +236,9 @@ void main() {
   ) async {
     await tap(tester, find.text('ব্যালেন্স রিচার্জ'));
     final send = find.text('রিচার্জ নিশ্চিত করুন');
-    await tester.enterText(find.byType(TextField).first, '49');
+    await tester.enterText(find.byType(TextField).first, '9');
     await tap(tester, send);
-    expect(find.text('ন্যূনতম রিচার্জ পরিমাণ ৳50'), findsOneWidget);
+    expect(find.text('ন্যূনতম রিচার্জ পরিমাণ ৳10'), findsOneWidget);
     await tap(tester, find.text('৳2,000'));
     expect(find.textContaining('৳2,000 পেমেন্ট করুন'), findsOneWidget);
     await tap(tester, send);

@@ -23,7 +23,7 @@ class PaymentsController extends GetxController {
   final MoneyDropshipperRepository _repository;
   final RootDropshipperController root;
 
-  static const leastRecharge = 50;
+  static const leastRecharge = 10;
   static const quickAmounts = [500, 1000, 2000, 5000];
 
   final wallet = Rxn<Wallet>();
