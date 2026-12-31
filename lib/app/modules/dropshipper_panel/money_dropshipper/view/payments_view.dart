@@ -86,7 +86,8 @@ class PaymentsView extends GetView<PaymentsController> {
     accent: AppColors.golden,
     child: HomeText(
       '${taka(recharge.amount)} রিচার্জ যাচাই চলছে '
-      '(${recharge.method}, Trx ID: ${recharge.trx})। অ্যাডমিন যাচাই করলে '
+      '(${recharge.charge > 0 ? 'চার্জ ${taka(recharge.charge)}, ' : ''}'
+      '${recharge.method}, Trx ID: ${recharge.trx})। অ্যাডমিন যাচাই করলে '
       'ব্যালেন্সে যোগ হবে।',
       color: AppColors.homeTextColor1,
     ),

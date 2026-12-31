@@ -30,6 +30,9 @@ class MoneyDropshipperRepository {
   Future<ApiReply> recharge(Map<String, dynamic> body) =>
       _api.send('POST', 'wallet/topup', body: body);
 
+  /// The methods that are on now: [{method, name, type, value, pay_to}]
+  Future<ApiReply> payMethods() => _api.send('GET', 'wallet/topup/methods');
+
   Future<ApiReply> recharges() => _api.send('GET', 'wallet/topup/my-history');
 
   /// → {invoices: {data, total, last_page}, summary}

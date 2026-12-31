@@ -1,5 +1,6 @@
 import 'package:dropship_flutter_app/app/modules/dropshipper_panel/common/bangla.dart';
 import 'package:dropship_flutter_app/app/modules/dropshipper_panel/money_dropshipper/controller/payments_controller.dart';
+import 'package:dropship_flutter_app/app/modules/dropshipper_panel/money_dropshipper/model/pay_method.dart';
 import 'package:dropship_flutter_app/app/modules/dropshipper_panel/money_dropshipper/model/payout_invoice.dart';
 import 'package:dropship_flutter_app/app/modules/dropshipper_panel/money_dropshipper/model/wallet.dart';
 import 'package:dropship_flutter_app/app/modules/dropshipper_panel/products_dropshipper/model/product.dart'
@@ -18,6 +19,7 @@ const _withdraw = 'POST withdraws/add';
 const _wallet = 'GET transactions/reseller';
 const _recharge = 'POST wallet/topup';
 const _recharges = 'GET wallet/topup/my-history';
+const _methods = 'GET wallet/topup/methods';
 const _invoices = 'GET dropshipper-payouts';
 const _done = 'GET orders/completed/9';
 
@@ -283,6 +285,66 @@ void main() {
     expect(send, findsNothing, reason: 'closed');
     expect(find.textContaining('৳2,000 রিচার্জ যাচাই চলছে'), findsOneWidget);
   });
+
+  test('the charge is the same sum as on the server', () {
+    PayMethod method(String type, num value) =>
+        PayMethod.fromJson({'method': 'x', 'type': type, 'value': value});
+    expect(method('percent', 2).chargeOf(10000), 200);
+    expect(method('percent', 2).chargeOf(616), 12.32);
+    expect(method('percent', 1.85).chargeOf(500), 9.25);
+    expect(method('percent', 1.85).percent, '1.85%');
+    expect(method('percent', 10).percent, '10%');
+    expect(method('fixed', 15).chargeOf(10000), 15);
+    expect(method('percent', 0).chargeOf(10000), 0);
+  });
+
+  moneyTest(
+    'recharge: the charge comes on top, a bank has its own account',
+    '/app/billing',
+    (tester, api) async {
+      await tap(tester, find.text('ব্যালেন্স রিচার্জ'));
+      await tap(tester, find.text('৳2,000'));
+      expect(find.text('পেমেন্ট চার্জ (2%)'), findsOneWidget);
+      expect(find.text('৳40'), findsOneWidget);
+      expect(find.textContaining('৳2,040 পেমেন্ট করুন'), findsOneWidget);
+      expect(find.text('Rocket'), findsNothing, reason: 'turned off');
+
+      await tap(tester, find.text('Nagad'));
+      expect(find.text('মোট পাঠাবেন'), findsNothing, reason: 'no charge');
+
+      await tap(tester, find.text('Bank transfer (NPSB)'));
+      expect(find.text('City Bank\n123456'), findsOneWidget);
+      expect(find.text('01941606310'), findsNothing);
+      expect(find.textContaining('Send Money'), findsNothing);
+      expect(find.text('৳2,015'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).last, 'NP1');
+      final asked = api.count(_methods);
+      api.answers[_recharge] = (422, {'message': 'The charge has changed.'});
+      await tap(tester, find.text('রিচার্জ নিশ্চিত করুন'));
+      expect(find.textContaining('charge has changed'), findsOneWidget);
+      expect(api.count(_methods), asked + 1);
+      expect(api.bodies[_recharge], {
+        'user_id': 9,
+        'amount': 2000,
+        'payment_method': 'bank_npsb',
+        'trx_id': 'NP1',
+        'sender_phone': '',
+        'charge': 15,
+      });
+    },
+    prepare: (api) => api.defaults[_methods] = FakeApi.data([
+      {'method': 'bkash', 'name': 'bKash', 'type': 'percent', 'value': 2},
+      {'method': 'nagad', 'name': 'Nagad', 'type': 'percent', 'value': 0},
+      {
+        'method': 'bank_npsb',
+        'name': 'Bank transfer (NPSB)',
+        'type': 'fixed',
+        'value': 15,
+        'pay_to': 'City Bank\n123456',
+      },
+    ]),
+  );
 
   moneyTest('payouts: filters, invoice, Back', '/app/billing/payout-invoices', (
     tester,

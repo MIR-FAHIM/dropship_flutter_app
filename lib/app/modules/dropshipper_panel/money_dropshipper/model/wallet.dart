@@ -113,6 +113,7 @@ class Recharge {
   Recharge.fromJson(Map<String, dynamic> json)
     : id = asNumber(json['id']).toInt(),
       amount = asNumber(json['amount']),
+      charge = asNumber(json['charge']),
       method = '${json['payment_method'] ?? ''}',
       trx = '${json['trx_id'] ?? ''}',
       isWaiting = json['status'] == 'pending',
@@ -121,6 +122,9 @@ class Recharge {
 
   final int id;
   final num amount;
+
+  /// Paid on top of [amount]; does not go into the wallet.
+  final num charge;
   final String method;
   final String trx;
   final bool isWaiting;

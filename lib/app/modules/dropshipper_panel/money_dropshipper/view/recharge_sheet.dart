@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../common/Color.dart';
 import '../../../login/views/widgets/auth_widgets.dart';
 import '../../common/mobile_payment.dart';
 import '../../home_dropshipper/view/home_card.dart';
@@ -30,6 +31,9 @@ class _RechargeSheet extends GetView<PaymentsController> {
         padding: const EdgeInsets.all(16),
         child: Obx(() {
           final amount = controller.amount.value;
+          final method = controller.method;
+          final charge = controller.charge;
+          final total = taka((amount ?? 0) + charge);
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -66,9 +70,20 @@ class _RechargeSheet extends GetView<PaymentsController> {
               const SizedBox(height: 14),
               MobilePaymentFields(
                 controller.payment,
-                title: amount == null
+                title: method.payTo.isNotEmpty
+                    ? '${method.name}-এ এখানে ${amount == null ? '' : '$total '}পাঠান:'
+                    : amount == null
                     ? 'আমাদের বিকাশ নম্বরে পেমেন্ট করুন:'
-                    : 'আমাদের বিকাশ নম্বরে ${taka(amount)} পেমেন্ট করুন:',
+                    : 'আমাদের বিকাশ নম্বরে $total পেমেন্ট করুন:',
+                payTo: method.payTo,
+                methods: {for (final m in controller.methods) m.key: m.name},
+                summary: amount == null || charge == 0
+                    ? null
+                    : _Total(
+                        amount: amount,
+                        charge: charge,
+                        percent: method.percent,
+                      ),
               ),
               if (controller.problem.isNotEmpty)
                 AuthBanner(controller.problem.value),
@@ -87,6 +102,59 @@ class _RechargeSheet extends GetView<PaymentsController> {
           );
         }),
       ),
+    ),
+  );
+}
+
+/// What goes into the wallet, the charge of the method, and what to send.
+class _Total extends StatelessWidget {
+  const _Total({
+    required this.amount,
+    required this.charge,
+    required this.percent,
+  });
+
+  final num amount;
+  final num charge;
+  final String percent;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: HomeCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _row('ওয়ালেটে যোগ হবে', amount),
+          _row('পেমেন্ট চার্জ${percent.isEmpty ? '' : ' ($percent)'}', charge),
+          const Divider(height: 14, color: Colors.white24),
+          _row('মোট পাঠাবেন', amount + charge, strong: true),
+          const SizedBox(height: 4),
+          const HomeText('চার্জের টাকা ওয়ালেটে যোগ হয় না।', size: 12),
+        ],
+      ),
+    ),
+  );
+
+  Widget _row(String name, num value, {bool strong = false}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(
+      children: [
+        Expanded(
+          child: HomeText(
+            name,
+            color: strong ? AppColors.homeTextColor1 : null,
+          ),
+        ),
+        Text(
+          taka(value),
+          style: TextStyle(
+            color: AppColors.homeTextColor1,
+            fontSize: strong ? 17 : 14,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     ),
   );
 }

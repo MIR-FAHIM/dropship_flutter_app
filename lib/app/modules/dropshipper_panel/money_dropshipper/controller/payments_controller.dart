@@ -12,6 +12,7 @@ import '../../../root/model/dropshipper_menu.dart';
 import '../../common/bangla.dart';
 import '../../common/mobile_payment.dart';
 import '../../common/paged_rows.dart';
+import '../model/pay_method.dart';
 import '../model/wallet.dart';
 import '../repository/money_dropshipper_repository.dart';
 
@@ -45,6 +46,17 @@ class PaymentsController extends GetxController {
   /// The amount in the box, for the text above our bKash number.
   final amount = Rxn<num>(1000);
   final payment = MobilePayment();
+  final methods = PayMethod.basic.obs;
+
+  /// The list came from the server, so its charge counts.
+  bool _knowsCharges = false;
+
+  PayMethod get method =>
+      methods.firstWhereOrNull((m) => m.key == payment.method.value) ??
+      methods.first;
+
+  /// On top of the recharge, not in the wallet.
+  num get charge => method.chargeOf(amount.value ?? 0);
   final sending = false.obs;
   final problem = ''.obs;
 
@@ -92,6 +104,18 @@ class PaymentsController extends GetxController {
   void startRecharge() {
     root.tracker.track('wallet.recharge_open');
     problem.value = '';
+    unawaited(_loadMethods());
+  }
+
+  Future<void> _loadMethods() async {
+    final reply = await _repository.payMethods();
+    if (isClosed || !reply.ok) return;
+    final rows = asRows(reply.data).map(PayMethod.fromJson).toList();
+    if (rows.isEmpty) return;
+    methods.value = rows;
+    _knowsCharges = true;
+    // The chosen one was turned off.
+    payment.method.value = method.key;
   }
 
   /// True when it waits for the admin.
@@ -111,6 +135,7 @@ class PaymentsController extends GetxController {
       'user_id': _userId,
       'amount': amount,
       ...payment.body,
+      if (_knowsCharges) 'charge': charge,
     });
     if (isClosed) return false;
     await _loadRecharges();
@@ -122,12 +147,15 @@ class PaymentsController extends GetxController {
         recharges.any((r) => r.trx == trx && !r.isRejected);
     if (!reply.ok && !arrived) {
       problem.value = reply.problem('রিচার্জ রিকোয়েস্ট পাঠাতে সমস্যা হয়েছে');
+      // An admin may have changed the charge or turned the method off.
+      if (reply.status == 422) unawaited(_loadMethods());
       return false;
     }
     showLeadSnack(
       'রিচার্জ রিকোয়েস্ট পাঠানো হয়েছে। অ্যাডমিন যাচাই করলে ব্যালেন্সে যোগ হবে।',
     );
     payment.clear();
+    payment.method.value = method.key;
     return true;
   }
 }

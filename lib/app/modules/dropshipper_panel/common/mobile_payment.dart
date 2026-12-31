@@ -43,12 +43,28 @@ class MobilePayment {
 }
 
 class MobilePaymentFields extends StatelessWidget {
-  const MobilePaymentFields(this.payment, {super.key, required this.title});
+  const MobilePaymentFields(
+    this.payment, {
+    super.key,
+    required this.title,
+    this.payTo = '',
+    this.methods = MobilePayment.methods,
+    this.summary,
+  });
 
   final MobilePayment payment;
 
   /// Goes above our number: how much to pay to it.
   final String title;
+
+  /// Our account for this method. Empty: our bKash number.
+  final String payTo;
+
+  /// key → name
+  final Map<String, String> methods;
+
+  /// Under the methods: what the chosen one costs.
+  final Widget? summary;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -57,21 +73,27 @@ class MobilePaymentFields extends StatelessWidget {
       HomeText(title, color: AppColors.homeTextColor1),
       Row(
         children: [
-          Text(
-            MobilePayment.number,
-            style: TextStyle(
-              color: AppColors.primaryColor,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
+          Flexible(
+            child: Text(
+              payTo.isEmpty ? MobilePayment.number : payTo,
+              style: TextStyle(
+                color: AppColors.primaryColor,
+                fontSize: payTo.isEmpty ? 18 : 15,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
-          const CopyButton(MobilePayment.number, tooltip: 'নম্বর কপি করুন'),
+          CopyButton(
+            payTo.isEmpty ? MobilePayment.number : payTo,
+            tooltip: payTo.isEmpty ? 'নম্বর কপি করুন' : 'কপি করুন',
+          ),
         ],
       ),
-      HomeText(
-        'শুধু বিকাশ “Payment” করুন। “Send Money” করবেন না।',
-        color: AppColors.redTextColor,
-      ),
+      if (payTo.isEmpty)
+        HomeText(
+          'শুধু বিকাশ “Payment” করুন। “Send Money” করবেন না।',
+          color: AppColors.redTextColor,
+        ),
       const SizedBox(height: 12),
       const AuthLabel('যেটি দিয়ে পেমেন্ট করেছেন'),
       Obx(() {
@@ -79,7 +101,7 @@ class MobilePaymentFields extends StatelessWidget {
         return Wrap(
           spacing: 8,
           children: [
-            for (final MapEntry(:key, :value) in MobilePayment.methods.entries)
+            for (final MapEntry(:key, :value) in methods.entries)
               ProductChip(
                 value,
                 selected: method == key,
@@ -88,6 +110,7 @@ class MobilePaymentFields extends StatelessWidget {
           ],
         );
       }),
+      ?summary,
       const SizedBox(height: 10),
       AuthField(
         label: 'সেন্ডার নম্বর',
